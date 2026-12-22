@@ -487,24 +487,36 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
 
   return (
     <div className="max-w-[920px] mx-auto px-3.5 sm:px-6 pt-4 md:pt-6 pb-10 space-y-4 fx-enter">
-      {/* Dark Forest Hero Profile Card (inspired by uploaded profile reference, styled in Draeverse identity) */}
-      <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-b from-[#0C261D] via-[#0F3D2E] to-[#0B2219] text-white px-5 sm:px-8 pt-5 pb-7 shadow-[0_18px_46px_rgba(15,61,46,0.22)]">
+      {/* Dark Forest Hero Profile Card */}
+      <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-b from-[#0B241B] via-[#0F3D2E] to-[#0A2018] text-white px-5 sm:px-8 pt-5 pb-7 shadow-[0_22px_54px_rgba(11,36,27,0.28)] ring-1 ring-white/12">
+        {artistCard?.bannerUrl && (
+          <>
+            <img
+              src={artistCard.bannerUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0B241B]/75 via-[#0F3D2E]/88 to-[#0A2018]" />
+          </>
+        )}
         {/* Soft ambient emerald highlight */}
-        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[260px] rounded-full bg-[#22B976]/22 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[440px] h-[270px] rounded-full bg-[#22B976]/26 blur-3xl" />
 
         {/* Top Bar inside Hero */}
         <div className="relative z-10 flex items-center justify-between gap-3">
           <button
             onClick={() => (onBack ? onBack() : onNavigate('home'))}
             aria-label="Kembali"
-            className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+            className="liquid-glass-dark w-10 h-10 rounded-full hover:brightness-125 flex items-center justify-center transition-all active:scale-92 cursor-pointer"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
 
           <button
             onClick={() => onNavigate('discover')}
-            className="px-3.5 h-9 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-xs font-semibold text-white/90 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="liquid-glass-dark px-3.5 h-9 rounded-full hover:brightness-125 text-xs font-semibold text-white/95 inline-flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
           >
             <Search className="w-3.5 h-3.5" />
             <span>Cari</span>
@@ -515,7 +527,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               <button
                 onClick={() => onNavigate('admin')}
                 aria-label="Panel Admin"
-                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                className="liquid-glass-dark w-10 h-10 rounded-full hover:brightness-125 flex items-center justify-center transition-all active:scale-92 cursor-pointer"
               >
                 <Shield className="w-4 h-4 text-[#7BE4B2]" />
               </button>
@@ -527,7 +539,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
                   setEditOpen(true);
                 }}
                 aria-label="Pengaturan profil"
-                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                className="liquid-glass-dark w-10 h-10 rounded-full hover:brightness-125 flex items-center justify-center transition-all active:scale-92 cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
               </button>
@@ -535,7 +547,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               <button
                 onClick={() => void handleShareProfile()}
                 aria-label="Bagikan profil"
-                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+                className="liquid-glass-dark w-10 h-10 rounded-full hover:brightness-125 flex items-center justify-center transition-all active:scale-92 cursor-pointer"
               >
                 <Share2 className="w-4 h-4" />
               </button>
@@ -641,7 +653,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
       <section className="space-y-3.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {/* Left Tile: Latest Post Highlight */}
-          <div className="rounded-[28px] bg-white border border-[#E2EFE7] p-5 shadow-[0_6px_22px_rgba(15,61,46,0.05)] flex flex-col justify-between gap-4 min-h-[176px]">
+          <div className="liquid-glass-card rounded-[28px] p-5 flex flex-col justify-between gap-4 min-h-[176px]">
             <div className="flex items-center gap-2.5">
               <SafeImage
                 src={viewedProfile.avatarUrl}
@@ -720,7 +732,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
         </div>
 
         {/* Wide Creator Summary Banner */}
-        <div className="rounded-[28px] bg-[#E6F4EC] border border-[#CFE6D8] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rpg-panel-gold rounded-[26px] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[#1AA266]">Ringkasan Aktivitas</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#0E241C] tabular-nums">
@@ -756,11 +768,11 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
       </section>
 
       {/* TikTok-Style Content Tabs */}
-      <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden">
+      <section className="liquid-glass-card rounded-[28px] overflow-hidden">
         <div
           role="tablist"
           aria-label="Konten profil"
-          className="flex border-b border-[#E7F2EC] overflow-x-auto no-scrollbar"
+          className="flex border-b border-black/7 overflow-x-auto no-scrollbar"
         >
           {(
             [
@@ -905,35 +917,35 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
 
       {/* Edit Profile & Notification Settings Modal (Owner Only) */}
       {editOpen && isOwnProfile && (
-        <div className="fixed inset-0 z-50 bg-[#0F3D2E]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="w-full sm:max-w-lg bg-white rounded-t-[32px] sm:rounded-[32px] border border-[#DFEEE5] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
-            <div className="w-10 h-1.5 rounded-full bg-[#D1E3D8] mx-auto mt-3 sm:hidden" />
+        <div className="fixed inset-0 z-50 bg-black/28 backdrop-blur-md flex items-end sm:items-center justify-center p-2.5 sm:p-4">
+          <div className="liquid-glass-sheet w-full sm:max-w-lg rounded-[34px] sm:rounded-[30px] overflow-hidden max-h-[90vh] flex flex-col fx-sheet-enter">
+            <div className="w-10 h-[5px] rounded-full bg-black/18 mx-auto mt-2.5 sm:hidden" />
 
-            <div className="px-6 py-4 border-b border-[#EBF3EE] flex items-center justify-between gap-3">
-              <h2 className="text-lg font-extrabold text-[#0E241C]">Pengaturan Akun</h2>
+            <div className="px-5 py-3.5 border-b border-black/8 flex items-center justify-between gap-3">
+              <h2 className="text-[18px] font-bold text-[#0D1612] tracking-tight">Pengaturan</h2>
               <button
                 onClick={() => setEditOpen(false)}
-                className="w-9 h-9 rounded-full bg-[#F0F7F3] text-[#0F3D2E] flex items-center justify-center hover:bg-[#E2F0E8] cursor-pointer"
+                className="liquid-glass-circle w-8 h-8 rounded-full text-[#4B5A53] flex items-center justify-center cursor-pointer"
                 aria-label="Tutup"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="px-6 pt-3">
-              <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F0F7F3]">
+            <div className="px-5 pt-3">
+              <div className="grid grid-cols-2 ios-segmented">
                 <button
                   onClick={() => setEditTab('profile')}
-                  className={`py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
-                    editTab === 'profile' ? 'bg-[#0F3D2E] text-white' : 'text-[#5F776D]'
+                  className={`py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                    editTab === 'profile' ? 'ios-segmented-active' : 'text-[#636B67]'
                   }`}
                 >
                   Edit Profil
                 </button>
                 <button
                   onClick={() => setEditTab('notifications')}
-                  className={`py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
-                    editTab === 'notifications' ? 'bg-[#0F3D2E] text-white' : 'text-[#5F776D]'
+                  className={`py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                    editTab === 'notifications' ? 'ios-segmented-active' : 'text-[#636B67]'
                   }`}
                 >
                   Notifikasi &amp; Akun
@@ -1052,7 +1064,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
                     </div>
                   </div>
 
-                  <div className="divide-y divide-[#E7F2EC]">
+                  <div className="liquid-glass-card rounded-[20px] overflow-hidden divide-y divide-black/7">
                     {(
                       [
                         ['notifyLiveStart', 'Artis memulai live', 'Saat artis unggulan mulai siaran'],
@@ -1063,21 +1075,31 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
                     ).map(([key, title, desc]) => {
                       const checked = privateInfo ? privateInfo[key] : true;
                       return (
-                        <label
+                        <div
                           key={key}
-                          className="py-3.5 flex items-center justify-between gap-4 cursor-pointer"
+                          className="px-4 py-3 flex items-center justify-between gap-4"
                         >
-                          <div>
-                            <p className="text-sm font-semibold text-[#0E241C]">{title}</p>
-                            <p className="text-xs text-[#5F776D]">{desc}</p>
+                          <div className="min-w-0">
+                            <p className="text-[15px] font-medium text-[#111815]">{title}</p>
+                            <p className="text-[12px] text-[#8E8E93]">{desc}</p>
                           </div>
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => void updateNotificationPrefs({ [key]: e.target.checked })}
-                            className="w-4 h-4 accent-[#0F3D2E]"
-                          />
-                        </label>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={checked}
+                            aria-label={title}
+                            onClick={() => void updateNotificationPrefs({ [key]: !checked })}
+                            className={`relative w-[51px] h-[31px] rounded-full shrink-0 transition-colors duration-200 cursor-pointer ${
+                              checked ? 'bg-[#18A96A]' : 'bg-[#E9E9EA]'
+                            }`}
+                          >
+                            <span
+                              className={`block w-[27px] h-[27px] rounded-full bg-white shadow-[0_2px_5px_rgba(0,0,0,0.2)] transition-transform duration-200 ${
+                                checked ? 'translate-x-[22px]' : 'translate-x-[2px]'
+                              }`}
+                            />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

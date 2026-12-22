@@ -283,7 +283,7 @@ export function ChatView({ initialRoomId, onNavigate }: ChatViewProps) {
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-5">
-      <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_8px_28px_rgba(15,61,46,0.07)] overflow-hidden h-[calc(100dvh-180px)] md:h-[calc(100dvh-124px)] min-h-[500px] grid grid-cols-1 md:grid-cols-12">
+      <div className="rpg-panel rounded-[30px] overflow-hidden h-[calc(100dvh-180px)] md:h-[calc(100dvh-124px)] min-h-[500px] grid grid-cols-1 md:grid-cols-12">
         {/* Kiri: Daftar Ruang & DM */}
         <aside
           className={`md:col-span-4 border-r border-[#E6F1EB] flex flex-col min-h-0 bg-white ${

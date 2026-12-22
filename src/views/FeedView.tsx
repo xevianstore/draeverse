@@ -407,16 +407,16 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     <div className="max-w-[1180px] mx-auto px-4 md:px-6 pt-5 md:pt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Timeline Utama */}
       <div className="lg:col-span-8 space-y-4">
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden">
-          <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+        <div className="rpg-panel rounded-[26px] overflow-hidden">
+          <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3">
             <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0E241C]">Diskusi</h1>
-              <p className="text-xs text-[#5F776D]">Update &amp; obrolan seru bareng penggemar Draevens Ent</p>
+              <h1 className="text-[24px] sm:text-[26px] font-bold text-[#111815] tracking-[-0.03em]">Diskusi</h1>
+              <p className="text-[12px] text-[#8E8E93]">Update &amp; obrolan komunitas Draevens Ent</p>
             </div>
             {onNavigate && (
               <button
                 onClick={() => onNavigate('chat')}
-                className="rpg-btn-ghost px-4 py-2 text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="rpg-btn-ghost px-4 h-9 text-[13px] inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 Chat
@@ -424,8 +424,8 @@ export function FeedView({ onNavigate }: FeedViewProps) {
             )}
           </div>
 
-          <div className="px-4 pb-3">
-            <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#F0F7F3]">
+          <div className="px-4 pb-3.5">
+            <div className="grid grid-cols-3 ios-segmented">
               {(
                 [
                   ['terbaru', 'Terbaru'],
@@ -436,10 +436,10 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+                  className={`py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
                     tab === id
-                      ? 'bg-[#0F3D2E] text-white shadow-sm'
-                      : 'text-[#5F776D] hover:text-[#0E241C]'
+                      ? 'ios-segmented-active'
+                      : 'text-[#636B67] hover:text-[#111815]'
                   }`}
                 >
                   {label}
@@ -450,7 +450,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
         </div>
 
         {/* Form Tulis Post */}
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5">
+        <div className="rpg-panel rounded-[28px] p-5">
           <form onSubmit={(e) => void handleCreatePost(e)} className="flex gap-3.5">
             <SafeImage
               src={profile?.avatarUrl || user?.photoURL}
@@ -469,7 +469,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                     ? 'Tulis sesuatu untuk penggemar... pakai #hashtag biar gampang dicari'
                     : 'Masuk dengan Google untuk mulai menulis...'
                 }
-                className="w-full bg-[#F4FAF6] rounded-2xl p-3.5 text-sm sm:text-[15px] text-[#0E241C] placeholder-[#7C958B] resize-none border border-[#DFEEE5] focus:outline-none focus:bg-white focus:border-[#22B976]"
+                className="rpg-input w-full rounded-[18px] p-3.5 text-sm sm:text-[15px] resize-none"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
@@ -529,9 +529,20 @@ export function FeedView({ onNavigate }: FeedViewProps) {
         )}
 
         {/* Daftar Postingan */}
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden divide-y divide-[#EEF5F1]">
+        <div className="rpg-panel rounded-[26px] overflow-hidden divide-y divide-black/7">
           {loading ? (
-            <div className="p-10 text-center text-sm text-[#5F776D]">Memuat diskusi...</div>
+            <div className="p-5 space-y-4">
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div key={idx} className="flex gap-3">
+                  <div className="w-10 h-10 rounded-full fx-shimmer shrink-0" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-3.5 w-1/3 rounded-full fx-shimmer" />
+                    <div className="h-4 w-full rounded-full fx-shimmer" />
+                    <div className="h-4 w-2/3 rounded-full fx-shimmer" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : filteredPosts.length === 0 ? (
             <div className="p-10 text-center space-y-3">
               <p className="text-sm text-[#5F776D]">
@@ -742,17 +753,17 @@ export function FeedView({ onNavigate }: FeedViewProps) {
 
       {/* Sidebar Kanan */}
       <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-[#0E241C]">Topik Diskusi</h2>
+        <div className="liquid-glass-card rounded-[26px] p-5 space-y-3">
+          <h2 className="text-sm font-bold text-[#0D1612]">Topik Diskusi</h2>
           <div className="flex flex-wrap gap-2">
             {(['Semua', ...POST_TOPICS] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTopicFilter(t)}
-                className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                   topicFilter === t
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F0F7F3] text-[#3F594E] hover:bg-[#E1F1E8]'
+                    ? 'bg-[#0F3D2E] text-white shadow-sm'
+                    : 'bg-white/55 border border-white/75 text-[#3F594E] hover:bg-white/85'
                 }`}
               >
                 {t}
@@ -761,8 +772,8 @@ export function FeedView({ onNavigate }: FeedViewProps) {
           </div>
         </div>
 
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
-          <h2 className="text-sm font-extrabold text-[#0E241C]">Tagar Populer</h2>
+        <div className="liquid-glass-card rounded-[26px] p-5 space-y-3">
+          <h2 className="text-sm font-bold text-[#0D1612]">Tagar Populer</h2>
           {trendingTags.length === 0 ? (
             <p className="text-xs text-[#6F877D]">Tambahkan #hashtag pada postinganmu agar muncul di sini.</p>
           ) : (

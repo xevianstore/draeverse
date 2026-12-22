@@ -262,43 +262,48 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
 
   return (
     <div className="max-w-5xl mx-auto px-4 md:px-6 pt-5 pb-10 space-y-5 fx-enter">
-      {/* Search Header */}
-      <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 sm:p-6 space-y-4">
-        <div className="space-y-1">
-          <h1 className="text-xl sm:text-2xl font-extrabold text-[#0E241C]">Cari &amp; Jelajahi</h1>
-          <p className="text-xs sm:text-sm text-[#5F776D]">
-            Temukan kreator, artis, video Shorts, diskusi, dan komunitas {BRAND_INFO.parentCompany}.
+      {/* iOS Search Header */}
+      <section className="space-y-3.5">
+        <div className="px-0.5">
+          <h1 className="text-[30px] sm:text-[34px] font-bold text-[#111815] tracking-[-0.03em] leading-tight">
+            Cari
+          </h1>
+          <p className="text-[13px] text-[#8E8E93] mt-0.5">
+            Temukan orang, artis, Shorts, diskusi, dan komunitas {BRAND_INFO.parentCompany}.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="relative flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#5F776D] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#8E8E93] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={inputRef}
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama, @username, #tagar, video, atau diskusi..."
-              className="w-full h-12 pl-11 pr-10 rounded-full bg-[#F4FAF6] border border-[#DCECE3] text-sm text-[#0E241C] placeholder-[#7C958B] focus:outline-none focus:bg-white focus:border-[#22B976]"
+              placeholder="Nama, @username, #tagar, video..."
+              className="ios-search w-full h-[44px] pl-11 pr-11 text-[15px]"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch('')}
                 aria-label="Hapus pencarian"
-                className="w-8 h-8 rounded-full hover:bg-[#E4F2EA] flex items-center justify-center text-[#5F776D] absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer"
+                className="w-6 h-6 rounded-full bg-black/18 text-white flex items-center justify-center absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
-          <button
-            type="submit"
-            className="h-12 px-5 rounded-full bg-[#0F3D2E] hover:bg-[#175540] text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer"
-          >
-            Cari
-          </button>
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="text-[15px] font-medium text-[#18A96A] px-1 shrink-0 cursor-pointer"
+            >
+              Batal
+            </button>
+          )}
         </form>
 
         {/* Filter Tabs */}
@@ -309,10 +314,10 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
               <button
                 key={item.id}
                 onClick={() => setTab(item.id)}
-                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                   active
-                    ? 'bg-[#0F3D2E] text-white'
-                    : 'bg-[#F0F7F3] text-[#4C665B] hover:bg-[#E1F1E8]'
+                    ? 'bg-[#0F3D2E] text-white shadow-sm'
+                    : 'liquid-glass-circle text-[#3D4E46]'
                 }`}
               >
                 {item.label} <span className={`tabular-nums ${active ? 'text-white/75' : 'text-[#6F877D]'}`}>({item.count})</span>
@@ -376,11 +381,11 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 rounded-[24px] bg-[#E6F4EC] animate-pulse" />
+            <div key={i} className="h-24 rounded-[24px] fx-shimmer" />
           ))}
         </div>
       ) : term && totalMatches === 0 ? (
-        <div className="bg-white rounded-[28px] border border-[#E2EFE7] p-10 text-center space-y-2">
+        <div className="liquid-glass-card rounded-[26px] p-10 text-center space-y-2">
           <Search className="w-8 h-8 mx-auto text-[#9AB9A8]" />
           <p className="text-base font-bold text-[#0E241C]">Tidak ada hasil untuk &ldquo;{search}&rdquo;</p>
           <p className="text-xs text-[#5F776D]">Coba kata kunci lain, nama artis, atau #tagar yang berbeda.</p>
@@ -424,7 +429,7 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
 
           {/* People / Public Profiles */}
           {showSection('users') && matchUsers.length > 0 && (
-            <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+            <section className="liquid-glass-card rounded-[26px] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-[#0E241C] inline-flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#1AA266]" /> Orang &amp; Anggota
@@ -486,7 +491,7 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
 
           {/* Artists */}
           {showSection('artists') && matchArtists.length > 0 && (
-            <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+            <section className="liquid-glass-card rounded-[26px] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-[#0E241C]">Artis Resmi</h2>
                 {tab === 'all' && matchArtists.length > 4 && (
@@ -568,7 +573,7 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
 
           {/* Diskusi / Posts */}
           {showSection('posts') && matchPosts.length > 0 && (
-            <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+            <section className="liquid-glass-card rounded-[26px] p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-extrabold text-[#0E241C] inline-flex items-center gap-2">
                   <MessageSquareText className="w-4 h-4 text-[#1AA266]" /> Diskusi
@@ -626,7 +631,7 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
 
           {/* Communities */}
           {showSection('communities') && matchCommunities.length > 0 && (
-            <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+            <section className="liquid-glass-card rounded-[26px] p-5 space-y-3">
               <h2 className="text-base font-extrabold text-[#0E241C] inline-flex items-center gap-2">
                 <Shield className="w-4 h-4 text-[#1AA266]" /> Komunitas
               </h2>

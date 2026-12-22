@@ -43,7 +43,7 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
 
   return (
     <div className="max-w-6xl mx-auto px-4 md:px-8 pt-6 pb-10 space-y-6 fx-enter">
-      <div className="rounded-3xl bg-white border border-[#E2EFE7] p-6 md:p-7 shadow-[0_6px_24px_rgba(15,61,46,0.05)] flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div className="liquid-glass-card rounded-[26px] p-6 md:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-semibold text-[#1AA266]">
             {BRAND_INFO.parentCompany} · Artis Resmi
@@ -55,7 +55,7 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
             Vokalis, penari, dan unit resmi yang bernaung di bawah {BRAND_INFO.parentCompany}.
           </p>
         </div>
-        <div className="flex items-center gap-1 p-1 rounded-full bg-[#EFF7F2] self-start">
+        <div className="flex items-center ios-segmented self-start">
           {([
             ['all', 'Semua'],
             ['artist', 'Solo'],
@@ -64,10 +64,10 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
             <button
               key={key}
               onClick={() => setFilter(key)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+              className={`px-4 py-1.5 text-[13px] font-semibold cursor-pointer transition-all ${
                 filter === key
-                  ? 'bg-[#0F3D2E] text-white shadow-sm'
-                  : 'text-[#5F776D] hover:text-[#0E241C]'
+                  ? 'ios-segmented-active'
+                  : 'text-[#636B67] hover:text-[#111815]'
               }`}
             >
               {label}
