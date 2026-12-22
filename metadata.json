@@ -1,0 +1,6 @@
+{
+  "name": "DRAEVERSE",
+  "description": "Official artist universe of Draevens Ent. A dark fantasy RPG entertainment platform featuring Shorts vertical video, LiveKit multi-guest live streaming, scheduled recitals, and artist realms.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,32 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    // Short videos & thumbnails: owners upload, public reads
+    match /shorts/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid
+        && request.resource.size < 150 * 1024 * 1024
+        && (request.resource.contentType.matches('video/(mp4|webm)') || request.resource.contentType.matches('image/.*'));
+    }
+
+    // Live covers & recordings
+    match /lives/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid
+        && request.resource.size < 300 * 1024 * 1024
+        && (request.resource.contentType.matches('video/(mp4|webm)') || request.resource.contentType.matches('image/.*'));
+    }
+
+    // Avatars & community banners
+    match /media/{uid}/{allPaths=**} {
+      allow read: if true;
+      allow write: if isSignedIn() && request.auth.uid == uid
+        && request.resource.size < 50 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('video/(mp4|webm)'));
+    }
+  }
+}

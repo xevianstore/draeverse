@@ -1,0 +1,497 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile for a DRAEVERSE member, artist, moderator, staff, or admin. Contains no PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\.]+$" },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 400 },
+        "role": { "type": "string", "enum": ["fan", "artist", "moderator", "staff", "admin"] },
+        "isVerified": { "type": "boolean" },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "followerCount": { "type": "number" },
+        "followingCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "username", "role", "isVerified", "followerCount", "followingCount", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII and private notification preferences for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "notifyLiveStart": { "type": "boolean" },
+        "notifyFollowedLive": { "type": "boolean" },
+        "notifyGuestInvite": { "type": "boolean" },
+        "notifyScheduledEvent": { "type": "boolean" },
+        "blockedUserIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "notifyLiveStart", "notifyFollowedLive", "notifyGuestInvite", "notifyScheduledEvent", "updatedAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Fantasy-themed entertainment community realm.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 600 },
+        "crestType": { "type": "string", "enum": ["emerald", "gold", "botanical", "music", "celestial"] },
+        "bannerUrl": { "type": "string", "maxLength": 600 },
+        "memberCount": { "type": "number" },
+        "isFeatured": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "slug", "description", "crestType", "memberCount", "isFeatured", "isPublic", "createdByUid", "createdAt"]
+    },
+    "Artist": {
+      "title": "Artist",
+      "description": "Verified or featured artist/group profile in DRAEVERSE.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stageName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "kind": { "type": "string", "enum": ["artist", "group"] },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "communityName": { "type": "string", "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "bannerUrl": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 600 },
+        "isVerified": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "followerCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "stageName", "handle", "kind", "isVerified", "isFeatured", "isPublic", "followerCount", "createdAt"]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "Deterministic follow edge between a fan and an artist.",
+      "type": "object",
+      "properties": {
+        "followerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["followerUid", "targetUid", "createdAt"]
+    },
+    "ShortVideo": {
+      "title": "ShortVideo",
+      "description": "Vertical 9:16 short-form video in DRAEVERSE SHORTS.",
+      "type": "object",
+      "properties": {
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "creatorHandle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "creatorAvatar": { "type": "string", "maxLength": 600 },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "caption": { "type": "string", "maxLength": 500 },
+        "category": {
+          "type": "string",
+          "enum": ["Artist Moments", "Behind The Scenes", "Dance Challenge", "Vocal Covers", "Music", "Daily Life", "Fan Content", "Entertainment"]
+        },
+        "hashtags": { "type": "array" },
+        "musicTitle": { "type": "string", "maxLength": 120 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "durationSec": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "community", "private"] },
+        "isTrending": { "type": "boolean" },
+        "isFeatured": { "type": "boolean" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "bookmarksCount": { "type": "number" },
+        "viewsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["creatorUid", "creatorName", "creatorHandle", "title", "category", "durationSec", "visibility", "isTrending", "isFeatured", "likesCount", "commentsCount", "bookmarksCount", "viewsCount", "createdAt"]
+    },
+    "VideoLike": {
+      "title": "VideoLike",
+      "description": "User like on a short video.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "userId", "createdAt"]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Comment posted on a short video.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 600 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "authorUid", "authorName", "text", "createdAt"]
+    },
+    "VideoBookmark": {
+      "title": "VideoBookmark",
+      "description": "Saved favorite bookmark on a short video.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "userId", "createdAt"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Active or ended LiveKit-backed live broadcast session.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostAvatar": { "type": "string", "maxLength": 600 },
+        "hostKind": { "type": "string", "enum": ["artist", "group"] },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "communityName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "roomName": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["public", "community"] },
+        "status": { "type": "string", "enum": ["preparing", "live", "ended"] },
+        "layoutMode": { "type": "string", "enum": ["single", "split2", "trio3", "grid4"] },
+        "maxParticipants": { "type": "number" },
+        "slowModeSec": { "type": "number" },
+        "chatEnabled": { "type": "boolean" },
+        "allowGifts": { "type": "boolean" },
+        "allowReplay": { "type": "boolean" },
+        "pinnedMessageId": { "type": "string", "maxLength": 128 },
+        "pinnedMessageText": { "type": "string", "maxLength": 400 },
+        "moderatorUids": { "type": "array" },
+        "viewerCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "hostKind", "title", "roomName", "visibility", "status", "layoutMode", "maxParticipants", "slowModeSec", "chatEnabled", "allowGifts", "allowReplay", "viewerCount", "likesCount", "createdAt"]
+    },
+    "LiveParticipant": {
+      "title": "LiveParticipant",
+      "description": "Host, guest, or viewer presence record inside a live broadcast.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "role": { "type": "string", "enum": ["host", "guest", "viewer"] },
+        "micEnabled": { "type": "boolean" },
+        "camEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "removed", "left"] },
+        "joinedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "userId", "displayName", "role", "micEnabled", "camEnabled", "status", "joinedAt"]
+    },
+    "LiveInvitation": {
+      "title": "LiveInvitation",
+      "description": "Multi-guest invitation from a live host to another artist.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "streamTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "guestUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "guestName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "respondedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "streamTitle", "hostUid", "hostName", "guestUid", "guestName", "status", "createdAt"]
+    },
+    "LiveMessage": {
+      "title": "LiveMessage",
+      "description": "Real-time chat or appreciation gift message during a live broadcast.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorRole": { "type": "string", "enum": ["fan", "artist", "moderator", "staff", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "type": { "type": "string", "enum": ["chat", "gift", "system"] },
+        "giftName": { "type": "string", "maxLength": 60 },
+        "isPinned": { "type": "boolean" },
+        "isDeleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "authorUid", "authorName", "authorRole", "text", "type", "isPinned", "isDeleted", "createdAt"]
+    },
+    "LiveReaction": {
+      "title": "LiveReaction",
+      "description": "Emoji reaction or appreciation gift burst emitted in a live stream.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "emoji": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "giftType": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "userId", "emoji", "createdAt"]
+    },
+    "LiveRecording": {
+      "title": "LiveRecording",
+      "description": "Saved broadcast replay managed by host and authorized staff.",
+      "type": "object",
+      "properties": {
+        "streamId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "storagePath": { "type": "string", "maxLength": 400 },
+        "durationSec": { "type": "number" },
+        "replayEnabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["draft", "published", "disabled"] },
+        "publishedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["streamId", "hostUid", "hostName", "title", "durationSec", "replayEnabled", "status", "createdAt"]
+    },
+    "ScheduledLive": {
+      "title": "ScheduledLive",
+      "description": "Upcoming scheduled live event with countdown and reminders.",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostAvatar": { "type": "string", "maxLength": 600 },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "communityName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 600 },
+        "coverUrl": { "type": "string", "maxLength": 1000 },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "reminderCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed", "cancelled"] },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "title", "scheduledAt", "reminderCount", "status", "isPublic", "createdAt"]
+    },
+    "ScheduledReminder": {
+      "title": "ScheduledReminder",
+      "description": "Reminder toggle for an upcoming scheduled live event.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["eventId", "userId", "createdAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "Curated gallery photo, video, or audio item in the Media library.",
+      "type": "object",
+      "properties": {
+        "artistUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "artistName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "enum": ["video", "image", "replay"] },
+        "mediaUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["artistUid", "artistName", "title", "mediaType", "isPublic", "createdAt"]
+    },
+    "Notice": {
+      "title": "Notice",
+      "description": "Official announcement published by DRAEVERSE staff.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["Announcement", "Event", "Release", "Maintenance"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "isPinned": { "type": "boolean" },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "category", "authorUid", "isPinned", "isPublic", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Targeted user notification for live starts, invites, or reminders.",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": { "type": "string", "enum": ["live_start", "followed_live", "guest_invite", "scheduled_reminder"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 300 },
+        "refId": { "type": "string", "maxLength": 128 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "actorUid", "type", "title", "isRead", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Moderation report filed against a short, live stream, message, or user.",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["short", "live", "message", "user"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "PlatformPublicConfig": {
+      "title": "PlatformPublicConfig",
+      "description": "Non-secret public configuration limits for DRAEVERSE.",
+      "type": "object",
+      "properties": {
+        "maxShortDurationSec": { "type": "number" },
+        "maxLiveParticipants": { "type": "number" },
+        "liveKitUrl": { "type": "string", "maxLength": 300 },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["maxShortDurationSec", "maxLiveParticipants", "isPublic", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Short X-style discussion post for artists and fans.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorAvatar": { "type": "string", "maxLength": 600 },
+        "authorRole": { "type": "string", "enum": ["fan", "artist", "moderator", "staff", "admin"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "topic": { "type": "string", "enum": ["Umum", "Artis", "Musik", "Acara", "Tanya Jawab"] },
+        "hashtags": { "type": "array" },
+        "likesCount": { "type": "number" },
+        "repliesCount": { "type": "number" },
+        "repostsCount": { "type": "number" },
+        "isPinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorName", "authorHandle", "authorRole", "content", "topic", "likesCount", "repliesCount", "repostsCount", "isPinned", "createdAt"]
+    },
+    "PostReaction": {
+      "title": "PostReaction",
+      "description": "Deterministic like or repost edge on a discussion post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "userId", "createdAt"]
+    },
+    "PostReply": {
+      "title": "PostReply",
+      "description": "Threaded reply to a discussion post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorAvatar": { "type": "string", "maxLength": 600 },
+        "authorRole": { "type": "string", "enum": ["fan", "artist", "moderator", "staff", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorUid", "authorName", "authorHandle", "authorRole", "text", "createdAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Public lounge or 1-to-1 direct message chat room.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "kind": { "type": "string", "enum": ["public", "dm"] },
+        "topic": { "type": "string", "maxLength": 40 },
+        "participantUids": { "type": "array" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "lastMessageText": { "type": "string", "maxLength": 200 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "description", "kind", "createdByUid", "lastMessageText", "lastMessageAt", "createdAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message inside a chat room subcollection.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorAvatar": { "type": "string", "maxLength": 600 },
+        "authorRole": { "type": "string", "enum": ["fan", "artist", "moderator", "staff", "admin"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "authorUid", "authorName", "authorRole", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Public user profiles (no PII)." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Private PII and notification preferences." },
+    "/communities/{communityId}": { "schema": { "$ref": "#/entities/Community" }, "description": "Fantasy entertainment communities." },
+    "/artists/{artistId}": { "schema": { "$ref": "#/entities/Artist" }, "description": "Artist and group showcase profiles." },
+    "/follows/{followId}": { "schema": { "$ref": "#/entities/Follow" }, "description": "Follow relationships." },
+    "/shortVideos/{videoId}": { "schema": { "$ref": "#/entities/ShortVideo" }, "description": "DRAEVERSE Shorts videos." },
+    "/videoLikes/{likeId}": { "schema": { "$ref": "#/entities/VideoLike" }, "description": "Short video likes." },
+    "/videoComments/{commentId}": { "schema": { "$ref": "#/entities/VideoComment" }, "description": "Short video comments." },
+    "/videoBookmarks/{bookmarkId}": { "schema": { "$ref": "#/entities/VideoBookmark" }, "description": "Short video saved bookmarks." },
+    "/liveStreams/{streamId}": { "schema": { "$ref": "#/entities/LiveStream" }, "description": "Live broadcast sessions." },
+    "/liveParticipants/{participantId}": { "schema": { "$ref": "#/entities/LiveParticipant" }, "description": "Participants in live rooms." },
+    "/liveInvitations/{invitationId}": { "schema": { "$ref": "#/entities/LiveInvitation" }, "description": "Multi-guest live invitations." },
+    "/liveMessages/{messageId}": { "schema": { "$ref": "#/entities/LiveMessage" }, "description": "Live stream chat and gifts." },
+    "/liveReactions/{reactionId}": { "schema": { "$ref": "#/entities/LiveReaction" }, "description": "Live emoji and gift reactions." },
+    "/liveRecordings/{recordingId}": { "schema": { "$ref": "#/entities/LiveRecording" }, "description": "Saved live broadcast replays." },
+    "/scheduledLives/{eventId}": { "schema": { "$ref": "#/entities/ScheduledLive" }, "description": "Upcoming scheduled live events." },
+    "/scheduledReminders/{reminderId}": { "schema": { "$ref": "#/entities/ScheduledReminder" }, "description": "Scheduled live reminders." },
+    "/mediaItems/{mediaId}": { "schema": { "$ref": "#/entities/MediaItem" }, "description": "Curated media library items." },
+    "/notices/{noticeId}": { "schema": { "$ref": "#/entities/Notice" }, "description": "Official DRAEVERSE notices." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications." },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/Report" }, "description": "Moderation reports." },
+    "/platformConfig/{configId}": { "schema": { "$ref": "#/entities/PlatformPublicConfig" }, "description": "Public platform limits." },
+    "/posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "X-style discussion posts." },
+    "/postLikes/{likeId}": { "schema": { "$ref": "#/entities/PostReaction" }, "description": "Post like edges." },
+    "/postReposts/{repostId}": { "schema": { "$ref": "#/entities/PostReaction" }, "description": "Post repost edges." },
+    "/postReplies/{replyId}": { "schema": { "$ref": "#/entities/PostReply" }, "description": "Post reply threads." },
+    "/chatRooms/{roomId}": { "schema": { "$ref": "#/entities/ChatRoom" }, "description": "Public chat rooms and DM rooms." },
+    "/chatRooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages inside chat rooms." }
+  }
+}
