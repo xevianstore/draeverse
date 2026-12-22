@@ -36,6 +36,7 @@ const VALID_ROUTES: NavRoute[] = [
 function AppContent() {
   const [route, setRoute] = useState<NavRoute>('home');
   const [refId, setRefId] = useState<string | undefined>(undefined);
+  const [prevRoute, setPrevRoute] = useState<NavRoute>('home');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -48,8 +49,25 @@ function AppContent() {
   }, []);
 
   const handleNavigate = (nextRoute: NavRoute, nextRefId?: string) => {
+    if (nextRoute !== route) {
+      setPrevRoute(route);
+    }
     setRoute(nextRoute);
     setRefId(nextRefId);
+    try {
+      const url = new URL(window.location.href);
+      if (nextRoute === 'home' && !nextRefId) {
+        url.searchParams.delete('view');
+        url.searchParams.delete('id');
+      } else {
+        url.searchParams.set('view', nextRoute);
+        if (nextRefId) url.searchParams.set('id', nextRefId);
+        else url.searchParams.delete('id');
+      }
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      // ignore history errors inside restricted frames
+    }
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   };
 
@@ -63,12 +81,18 @@ function AppContent() {
       {route === 'chat' && <ChatView initialRoomId={refId} onNavigate={handleNavigate} />}
       {route === 'discover' && <DiscoverView onNavigate={handleNavigate} />}
       {route === 'communities' && <CommunitiesView onNavigate={handleNavigate} />}
-      {route === 'shorts' && <ShortsView initialVideoId={refId} />}
+      {route === 'shorts' && <ShortsView initialVideoId={refId} onNavigate={handleNavigate} />}
       {route === 'live' && <LiveView initialStreamId={refId} onNavigate={handleNavigate} />}
       {route === 'artists' && <ArtistsView onNavigate={handleNavigate} />}
       {route === 'media' && <MediaView />}
       {route === 'notices' && <NoticesView />}
-      {route === 'profile' && <ProfileView onNavigate={handleNavigate} />}
+      {route === 'profile' && (
+        <ProfileView
+          targetUid={refId}
+          onBack={() => handleNavigate(prevRoute === 'profile' ? 'home' : prevRoute)}
+          onNavigate={handleNavigate}
+        />
+      )}
       {route === 'admin' && <AdminView />}
     </AppShell>
   );

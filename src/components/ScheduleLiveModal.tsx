@@ -88,17 +88,17 @@ export function ScheduleLiveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#020605]/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
       <RpgPanel variant="gold" className="w-full max-w-lg shadow-2xl overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#D8B66E]/35 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
           <div>
-            <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">Schedule Live Recital</h2>
-            <p className="text-xs text-[#98AFA7]">{BRAND_INFO.parentCompany} Event Calendar</p>
+            <h2 className="text-lg font-bold text-[#0E241C]">Jadwalkan Siaran Live</h2>
+            <p className="text-xs text-[#5F776D]">Kalender Event {BRAND_INFO.parentCompany}</p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-[#98AFA7] hover:text-[#F2F7F5] hover:bg-[#10261E] cursor-pointer"
-            aria-label="Close"
+            className="p-2 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
+            aria-label="Tutup"
           >
             <X className="w-5 h-5" />
           </button>
@@ -108,7 +108,7 @@ export function ScheduleLiveModal({
             required
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="Event title"
+            placeholder="Judul acara live"
             className="rpg-input w-full px-3.5 py-2.5 text-sm"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -124,7 +124,7 @@ export function ScheduleLiveModal({
               onChange={(e) => setCommunityId(e.target.value)}
               className="rpg-input w-full px-3.5 py-2.5 text-sm"
             >
-              <option value="">General {BRAND_INFO.parentCompany}</option>
+              <option value="">Umum — {BRAND_INFO.parentCompany}</option>
               {communities.map((c) => (
                 <option key={c.id} value={c.id}>{c.name}</option>
               ))}
@@ -134,11 +134,11 @@ export function ScheduleLiveModal({
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            placeholder="Describe the upcoming broadcast..."
+            placeholder="Deskripsikan siaran yang akan datang..."
             className="rpg-input w-full px-3.5 py-2.5 text-sm"
           />
           <div className="space-y-2">
-            <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E]">
+            <label className="block text-xs font-semibold text-[#0F3D2E]">
               Gambar Cover (opsional — Link URL atau Cloudinary)
             </label>
             <input
@@ -152,21 +152,21 @@ export function ScheduleLiveModal({
                 type="file"
                 accept="image/*"
                 onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                className="w-full text-xs text-[#98AFA7] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-[#67E8B8]/40 file:bg-[#0D2B20] file:text-[#67E8B8] file:font-medium cursor-pointer"
+                className="w-full text-xs text-[#5F776D] file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#E6F4EC] file:text-[#0F3D2E] file:font-semibold cursor-pointer"
               />
             )}
           </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer">
-              Cancel
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer">
+              Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-display tracking-wider uppercase disabled:opacity-60 cursor-pointer"
+              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-60 cursor-pointer"
             >
               <Calendar className="w-4 h-4" />
-              {submitting ? 'Scheduling...' : 'Schedule Event'}
+              {submitting ? 'Menjadwalkan...' : 'Simpan Jadwal'}
             </button>
           </div>
         </form>

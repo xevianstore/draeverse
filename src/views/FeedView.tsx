@@ -28,7 +28,6 @@ import {
   X,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
-import { RpgPanel } from '../components/RpgUi';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -65,8 +64,7 @@ function formatRelativeId(ts?: { toMillis?: () => number }): string {
 
 function extractHashtags(text: string): string[] {
   const matches = text.match(/#([a-zA-Z0-9_]+)/g) || [];
-  const unique = Array.from(new Set(matches.map((m) => m.slice(1).toLowerCase())));
-  return unique.slice(0, 6);
+  return Array.from(new Set(matches.map((m) => m.slice(1).toLowerCase()))).slice(0, 6);
 }
 
 function renderContentWithTags(text: string, onTagClick: (tag: string) => void) {
@@ -81,7 +79,7 @@ function renderContentWithTags(text: string, onTagClick: (tag: string) => void) 
             e.stopPropagation();
             onTagClick(part.slice(1).toLowerCase());
           }}
-          className="text-[#67E8B8] hover:underline font-medium cursor-pointer"
+          className="text-[#1AA266] hover:underline font-semibold cursor-pointer"
         >
           {part}
         </button>
@@ -94,26 +92,22 @@ function renderContentWithTags(text: string, onTagClick: (tag: string) => void) 
 function RoleBadge({ role }: { role: Post['authorRole'] }) {
   if (role === 'admin' || role === 'staff') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#D8B66E] shrink-0">
-        <Crown className="w-3 h-3" />
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F3D2E] shrink-0">
+        <Crown className="w-3 h-3 text-[#22B976]" />
         Resmi
       </span>
     );
   }
   if (role === 'artist') {
     return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#67E8B8] shrink-0">
-        <BadgeCheck className="w-3 h-3" />
+      <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1AA266] shrink-0">
+        <BadgeCheck className="w-3.5 h-3.5" />
         Artis
       </span>
     );
   }
   if (role === 'moderator') {
-    return (
-      <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#98AFA7] shrink-0">
-        Mod
-      </span>
-    );
+    return <span className="text-[11px] font-semibold text-[#5F776D] shrink-0">Mod</span>;
   }
   return null;
 }
@@ -130,22 +124,18 @@ export function FeedView({ onNavigate }: FeedViewProps) {
   const [topicFilter, setTopicFilter] = useState<PostTopic | 'Semua'>('Semua');
   const [tagFilter, setTagFilter] = useState<string>('');
 
-  // Composer
   const [content, setContent] = useState('');
   const [topic, setTopic] = useState<PostTopic>('Umum');
   const [posting, setPosting] = useState(false);
 
-  // Reactions
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [repostedIds, setRepostedIds] = useState<Set<string>>(new Set());
 
-  // Replies drawer/inline
   const [activePost, setActivePost] = useState<Post | null>(null);
   const [replies, setReplies] = useState<PostReply[]>([]);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
 
-  // Real-time posts stream
   useEffect(() => {
     setLoading(true);
     const q = query(collection(db, 'posts'), limit(50));
@@ -165,7 +155,6 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     return () => unsub();
   }, []);
 
-  // Load current user's likes & reposts
   useEffect(() => {
     if (!user) {
       setLikedIds(new Set());
@@ -191,17 +180,12 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     };
   }, [user?.uid]);
 
-  // Real-time replies for active post
   useEffect(() => {
     if (!activePost) {
       setReplies([]);
       return;
     }
-    const q = query(
-      collection(db, 'postReplies'),
-      where('postId', '==', activePost.id),
-      limit(50)
-    );
+    const q = query(collection(db, 'postReplies'), where('postId', '==', activePost.id), limit(50));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -256,26 +240,20 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     }
     const clean = content.trim();
     if (!clean) return;
-    if (clean.length > LIMITS.POST_MAX) {
-      showToast(`Maksimal ${LIMITS.POST_MAX} karakter.`, 'error');
-      return;
-    }
     setPosting(true);
     try {
       const displayName = (profile?.displayName || user.displayName || 'Penggemar').slice(0, 80);
       const rawHandle = profile?.username || (user.email?.split('@')[0] || 'penggemar').replace(/[^a-zA-Z0-9_]/g, '');
       const authorHandle = (rawHandle.length >= 2 ? rawHandle : `${rawHandle}dv`).slice(0, 40);
-      const hashtags = extractHashtags(clean);
-
       await addDoc(collection(db, 'posts'), {
         authorUid: user.uid,
         authorName: displayName,
         authorHandle,
         authorAvatar: profile?.avatarUrl || user.photoURL || '',
         authorRole: profile?.role || 'fan',
-        content: clean,
+        content: clean.slice(0, LIMITS.POST_MAX),
         topic,
-        hashtags,
+        hashtags: extractHashtags(clean),
         likesCount: 0,
         repliesCount: 0,
         repostsCount: 0,
@@ -361,7 +339,6 @@ export function FeedView({ onNavigate }: FeedViewProps) {
       const displayName = (profile?.displayName || user.displayName || 'Penggemar').slice(0, 80);
       const rawHandle = profile?.username || (user.email?.split('@')[0] || 'penggemar').replace(/[^a-zA-Z0-9_]/g, '');
       const authorHandle = (rawHandle.length >= 2 ? rawHandle : `${rawHandle}dv`).slice(0, 40);
-
       await addDoc(collection(db, 'postReplies'), {
         postId: activePost.id,
         authorUid: user.uid,
@@ -404,7 +381,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     const url = `${window.location.origin}/?view=feed&id=${post.id}`;
     try {
       await navigator.clipboard.writeText(url);
-      showToast('Tautan postingan disalin!', 'success');
+      showToast('Tautan disalin!', 'success');
     } catch {
       showToast('Tautan siap dibagikan.', 'info');
     }
@@ -427,59 +404,59 @@ export function FeedView({ onNavigate }: FeedViewProps) {
   };
 
   return (
-    <div className="max-w-[1160px] mx-auto px-4 md:px-6 pt-5 md:pt-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Main X-Style Timeline */}
+    <div className="max-w-[1180px] mx-auto px-4 md:px-6 pt-5 md:pt-6 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      {/* Timeline Utama */}
       <div className="lg:col-span-8 space-y-4">
-        {/* Clean App Header + Tabs */}
-        <RpgPanel className="overflow-hidden" corners={false}>
-          <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-3">
+        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden">
+          <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-[#F2F7F5]">Diskusi</h1>
-              <p className="text-xs text-[#98AFA7]">Ruang obrolan &amp; update terbaru ala X untuk penggemar Draevens Ent</p>
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#0E241C]">Diskusi</h1>
+              <p className="text-xs text-[#5F776D]">Update &amp; obrolan seru bareng penggemar Draevens Ent</p>
             </div>
             {onNavigate && (
               <button
                 onClick={() => onNavigate('chat')}
-                className="rpg-btn-ghost px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                className="rpg-btn-ghost px-4 py-2 text-xs inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                <MessageCircle className="w-3.5 h-3.5 text-[#67E8B8]" />
-                Buka Chat
+                <MessageCircle className="w-3.5 h-3.5" />
+                Chat
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-3 border-t border-[#1F4437]/50 mt-2">
-            {(
-              [
-                ['terbaru', 'Terbaru'],
-                ['populer', 'Populer'],
-                ['mengikuti', 'Mengikuti'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                onClick={() => setTab(id)}
-                className={`py-3 text-xs sm:text-sm font-semibold transition-colors relative cursor-pointer ${
-                  tab === id ? 'text-[#67E8B8]' : 'text-[#98AFA7] hover:text-[#F2F7F5]'
-                }`}
-              >
-                {label}
-                {tab === id && (
-                  <span className="absolute bottom-0 left-1/4 right-1/4 h-[2.5px] rounded-full bg-[#67E8B8]" />
-                )}
-              </button>
-            ))}
+          <div className="px-4 pb-3">
+            <div className="grid grid-cols-3 p-1 rounded-2xl bg-[#F0F7F3]">
+              {(
+                [
+                  ['terbaru', 'Terbaru'],
+                  ['populer', 'Populer'],
+                  ['mengikuti', 'Mengikuti'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  onClick={() => setTab(id)}
+                  className={`py-2 text-xs sm:text-sm font-semibold rounded-xl transition-all cursor-pointer ${
+                    tab === id
+                      ? 'bg-[#0F3D2E] text-white shadow-sm'
+                      : 'text-[#5F776D] hover:text-[#0E241C]'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
-        </RpgPanel>
+        </div>
 
-        {/* Simple App-Like Composer */}
-        <RpgPanel variant="gold" className="p-4" corners={false}>
-          <form onSubmit={(e) => void handleCreatePost(e)} className="flex gap-3">
+        {/* Form Tulis Post */}
+        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5">
+          <form onSubmit={(e) => void handleCreatePost(e)} className="flex gap-3.5">
             <SafeImage
               src={profile?.avatarUrl || user?.photoURL}
               alt={profile?.displayName || 'Anda'}
               fallbackTitle={profile?.displayName || 'D'}
-              className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#67E8B8]/40"
+              className="w-11 h-11 rounded-full object-cover shrink-0"
             />
             <div className="flex-1 min-w-0 space-y-3">
               <textarea
@@ -489,22 +466,22 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                 rows={3}
                 placeholder={
                   user
-                    ? 'Apa yang sedang kamu pikirkan? Pakai #hashtag biar mudah dicari...'
-                    : 'Masuk dengan Google untuk mulai menulis diskusi...'
+                    ? 'Tulis sesuatu untuk penggemar... pakai #hashtag biar gampang dicari'
+                    : 'Masuk dengan Google untuk mulai menulis...'
                 }
-                className="w-full bg-transparent text-sm sm:text-[15px] text-[#F2F7F5] placeholder-[#6F887F] resize-none focus:outline-none leading-relaxed"
+                className="w-full bg-[#F4FAF6] rounded-2xl p-3.5 text-sm sm:text-[15px] text-[#0E241C] placeholder-[#7C958B] resize-none border border-[#DFEEE5] focus:outline-none focus:bg-white focus:border-[#22B976]"
               />
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1F4437]/50">
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 max-w-full">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                   {POST_TOPICS.map((t) => (
                     <button
                       key={t}
                       type="button"
                       onClick={() => setTopic(t)}
-                      className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                         topic === t
-                          ? 'bg-[#173A2E] text-[#67E8B8] border border-[#67E8B8]/45'
-                          : 'text-[#98AFA7] border border-[#1F4437]/50 hover:text-[#F2F7F5]'
+                          ? 'bg-[#0F3D2E] text-white'
+                          : 'bg-[#F0F7F3] text-[#4C665B] hover:bg-[#E1F1E8]'
                       }`}
                     >
                       {t}
@@ -512,13 +489,13 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                   ))}
                 </div>
                 <div className="flex items-center gap-3 ml-auto">
-                  <span className="text-[11px] font-mono tabular-nums text-[#8FA89F]">
+                  <span className="text-xs font-mono tabular-nums text-[#6F877D]">
                     {content.length}/{LIMITS.POST_MAX}
                   </span>
                   <button
                     type="submit"
                     disabled={posting || (!!user && !content.trim())}
-                    className="rpg-btn-primary px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="rpg-btn-primary px-5 py-2 text-xs inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {user ? (posting ? 'Mengirim...' : 'Kirim') : 'Masuk'}
@@ -527,16 +504,15 @@ export function FeedView({ onNavigate }: FeedViewProps) {
               </div>
             </div>
           </form>
-        </RpgPanel>
+        </div>
 
-        {/* Active filter bar */}
         {(topicFilter !== 'Semua' || tagFilter) && (
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[#98AFA7]">Filter aktif:</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs px-1">
+            <span className="text-[#5F776D] font-medium">Filter:</span>
             {topicFilter !== 'Semua' && (
               <button
                 onClick={() => setTopicFilter('Semua')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#143026] text-[#67E8B8] border border-[#67E8B8]/35 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0F3D2E] text-white font-semibold cursor-pointer"
               >
                 {topicFilter} <X className="w-3 h-3" />
               </button>
@@ -544,7 +520,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
             {tagFilter && (
               <button
                 onClick={() => setTagFilter('')}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#231D11] text-[#D8B66E] border border-[#D8B66E]/35 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#22B976] text-white font-semibold cursor-pointer"
               >
                 #{tagFilter} <X className="w-3 h-3" />
               </button>
@@ -552,24 +528,24 @@ export function FeedView({ onNavigate }: FeedViewProps) {
           </div>
         )}
 
-        {/* Timeline Stream */}
-        <RpgPanel className="overflow-hidden divide-y divide-[#1F4437]/50" corners={false}>
+        {/* Daftar Postingan */}
+        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden divide-y divide-[#EEF5F1]">
           {loading ? (
-            <div className="p-8 text-center text-sm text-[#98AFA7]">Memuat diskusi...</div>
+            <div className="p-10 text-center text-sm text-[#5F776D]">Memuat diskusi...</div>
           ) : filteredPosts.length === 0 ? (
-            <div className="p-8 text-center space-y-3">
-              <p className="text-sm text-[#98AFA7]">
+            <div className="p-10 text-center space-y-3">
+              <p className="text-sm text-[#5F776D]">
                 {posts.length === 0
                   ? 'Belum ada diskusi. Tulis postingan pertama atau muat contoh data awal.'
                   : tab === 'mengikuti'
                   ? 'Belum ada postingan dari akun yang kamu ikuti.'
-                  : 'Tidak ada postingan yang cocok dengan filter ini.'}
+                  : 'Tidak ada postingan untuk filter ini.'}
               </p>
               {posts.length === 0 && (
                 <button
                   onClick={() => void handleLoadStarter()}
                   disabled={seeding}
-                  className="rpg-btn-gold px-4 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                  className="rpg-btn-gold px-5 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   {seeding ? 'Memuat...' : 'Muat Data Awal'}
@@ -586,89 +562,95 @@ export function FeedView({ onNavigate }: FeedViewProps) {
               return (
                 <article
                   key={post.id}
-                  className={`p-4 transition-colors ${isSelected ? 'bg-[#0F261E]/75' : 'hover:bg-[#0B1B16]/75'}`}
+                  className={`p-5 transition-colors ${isSelected ? 'bg-[#F3FAF6]' : 'hover:bg-[#FAFCFB]'}`}
                 >
                   {post.isPinned && (
-                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#D8B66E] mb-2 pl-12">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#1AA266] mb-2 pl-13">
                       <Pin className="w-3 h-3" />
                       Disematkan
                     </div>
                   )}
 
-                  <div className="flex gap-3">
-                    <SafeImage
-                      src={post.authorAvatar}
-                      alt={post.authorName}
-                      fallbackTitle={post.authorName}
-                      className="w-10 h-10 rounded-full object-cover shrink-0 border border-[#34705B]/60"
-                    />
+                  <div className="flex gap-3.5">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate?.('profile', post.authorUid)}
+                      className="shrink-0 self-start cursor-pointer"
+                    >
+                      <SafeImage
+                        src={post.authorAvatar}
+                        alt={post.authorName}
+                        fallbackTitle={post.authorName}
+                        className="w-10 h-10 rounded-full object-cover"
+                      />
+                    </button>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs sm:text-sm">
-                        <span className="font-semibold text-[#F2F7F5] truncate max-w-[180px]">
+                        <button
+                          type="button"
+                          onClick={() => onNavigate?.('profile', post.authorUid)}
+                          className="font-bold text-[#0E241C] hover:underline truncate max-w-[180px] cursor-pointer"
+                        >
                           {post.authorName}
-                        </span>
+                        </button>
                         <RoleBadge role={post.authorRole} />
-                        <span className="text-[#8FA89F] truncate">@{post.authorHandle}</span>
-                        <span className="text-[#4E7567]">·</span>
-                        <span className="text-[#8FA89F] text-xs">{formatRelativeId(post.createdAt)}</span>
-                        <span className="ml-auto text-[10px] px-2 py-0.5 rounded bg-[#10251E] text-[#9EB5AD] border border-[#1F4437]/50">
+                        <span className="text-[#6F877D] truncate">@{post.authorHandle}</span>
+                        <span className="text-[#B4C8BD]">·</span>
+                        <span className="text-[#6F877D] text-xs">{formatRelativeId(post.createdAt)}</span>
+                        <span className="ml-auto text-[11px] font-semibold text-[#5F776D]">
                           {post.topic}
                         </span>
                       </div>
 
-                      <p className="mt-1.5 text-sm sm:text-[15px] text-[#E6F1ED] whitespace-pre-wrap break-words leading-relaxed">
+                      <p className="mt-1.5 text-sm sm:text-[15px] text-[#1D352B] whitespace-pre-wrap break-words leading-relaxed">
                         {renderContentWithTags(post.content, (tag) => setTagFilter(tag))}
                       </p>
 
-                      {/* Action Bar ala X */}
-                      <div className="mt-3 flex items-center justify-between max-w-md text-[#8FA89F]">
+                      <div className="mt-3 flex items-center justify-between max-w-md text-[#5F776D]">
                         <button
                           onClick={() => setActivePost(isSelected ? null : post)}
-                          className={`inline-flex items-center gap-1.5 text-xs py-1 px-1.5 -ml-1.5 rounded hover:bg-[#143026] transition-colors cursor-pointer ${
-                            isSelected ? 'text-[#67E8B8]' : 'hover:text-[#67E8B8]'
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium py-1.5 px-2.5 -ml-2 rounded-full hover:bg-[#E7F4ED] transition-colors cursor-pointer ${
+                            isSelected ? 'text-[#0F3D2E] bg-[#E7F4ED]' : 'hover:text-[#0F3D2E]'
                           }`}
-                          aria-label="Balas"
                         >
                           <MessageCircle className="w-4 h-4" />
-                          <span className="font-mono tabular-nums">{formatCount(post.repliesCount)}</span>
+                          <span className="tabular-nums">{formatCount(post.repliesCount)}</span>
                         </button>
 
                         <button
                           onClick={() => void handleToggleRepost(post)}
-                          className={`inline-flex items-center gap-1.5 text-xs py-1 px-1.5 rounded hover:bg-[#143026] transition-colors cursor-pointer ${
-                            reposted ? 'text-[#67E8B8]' : 'hover:text-[#67E8B8]'
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium py-1.5 px-2.5 rounded-full hover:bg-[#E7F4ED] transition-colors cursor-pointer ${
+                            reposted ? 'text-[#1AA266]' : 'hover:text-[#1AA266]'
                           }`}
-                          aria-label="Repost"
                         >
                           <Repeat2 className="w-4 h-4" />
-                          <span className="font-mono tabular-nums">{formatCount(post.repostsCount)}</span>
+                          <span className="tabular-nums">{formatCount(post.repostsCount)}</span>
                         </button>
 
                         <button
                           onClick={() => void handleToggleLike(post)}
-                          className={`inline-flex items-center gap-1.5 text-xs py-1 px-1.5 rounded hover:bg-[#2A1518] transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 text-xs font-medium py-1.5 px-2.5 rounded-full hover:bg-[#FDEEEF] transition-colors cursor-pointer ${
                             liked ? 'text-[#E5484D]' : 'hover:text-[#E5484D]'
                           }`}
-                          aria-label="Suka"
                         >
                           <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} />
-                          <span className="font-mono tabular-nums">{formatCount(post.likesCount)}</span>
+                          <span className="tabular-nums">{formatCount(post.likesCount)}</span>
                         </button>
 
                         <button
                           onClick={() => void handleShare(post)}
-                          className="inline-flex items-center gap-1 text-xs py-1 px-1.5 rounded hover:bg-[#143026] hover:text-[#D8B66E] transition-colors cursor-pointer"
+                          className="p-1.5 rounded-full hover:bg-[#E7F4ED] hover:text-[#0F3D2E] transition-colors cursor-pointer"
                           aria-label="Bagikan"
                         >
-                          <Share2 className="w-3.5 h-3.5" />
+                          <Share2 className="w-4 h-4" />
                         </button>
 
                         <div className="flex items-center gap-1">
                           {isStaff && (
                             <button
                               onClick={() => void handleTogglePin(post)}
-                              className={`p-1 rounded hover:bg-[#241E11] transition-colors cursor-pointer ${
-                                post.isPinned ? 'text-[#D8B66E]' : 'hover:text-[#D8B66E]'
+                              className={`p-1.5 rounded-full hover:bg-[#E7F4ED] transition-colors cursor-pointer ${
+                                post.isPinned ? 'text-[#1AA266]' : 'hover:text-[#0F3D2E]'
                               }`}
                               title={post.isPinned ? 'Lepas pin' : 'Sematkan'}
                             >
@@ -678,7 +660,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                           {canDelete && (
                             <button
                               onClick={() => void handleDeletePost(post)}
-                              className="p-1 rounded hover:bg-[#2A1518] hover:text-[#E5484D] transition-colors cursor-pointer"
+                              className="p-1.5 rounded-full hover:bg-[#FDEEEF] hover:text-[#E5484D] transition-colors cursor-pointer"
                               title="Hapus"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -687,9 +669,8 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                         </div>
                       </div>
 
-                      {/* Inline Threaded Replies */}
                       {isSelected && (
-                        <div className="mt-3 pt-3 border-t border-[#1F4437]/50 space-y-3">
+                        <div className="mt-4 pt-3.5 border-t border-[#E2EFE7] space-y-3">
                           <form onSubmit={(e) => void handleSendReply(e)} className="flex gap-2">
                             <input
                               type="text"
@@ -697,38 +678,50 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                               onChange={(e) => setReplyText(e.target.value)}
                               maxLength={LIMITS.REPLY_MAX}
                               placeholder={user ? 'Tulis balasan...' : 'Masuk untuk membalas'}
-                              className="rpg-input flex-1 px-3 py-2 rounded-lg text-xs sm:text-sm"
+                              className="rpg-input flex-1 px-4 py-2.5 text-xs sm:text-sm"
                             />
                             <button
                               type="submit"
                               disabled={sendingReply || (!!user && !replyText.trim())}
-                              className="rpg-btn-primary px-3.5 py-2 rounded-lg text-xs font-semibold shrink-0 disabled:opacity-50 cursor-pointer"
+                              className="rpg-btn-primary px-4 py-2 text-xs shrink-0 disabled:opacity-50 cursor-pointer"
                             >
                               Balas
                             </button>
                           </form>
 
                           {replies.length === 0 ? (
-                            <p className="text-xs text-[#8FA89F]">Belum ada balasan. Jadilah yang pertama!</p>
+                            <p className="text-xs text-[#6F877D]">Belum ada balasan. Jadilah yang pertama!</p>
                           ) : (
-                            <div className="space-y-2.5 pl-2 border-l-2 border-[#34705B]/45">
+                            <div className="space-y-2.5 pt-1">
                               {replies.map((reply) => (
-                                <div key={reply.id} className="flex gap-2.5">
-                                  <SafeImage
-                                    src={reply.authorAvatar}
-                                    alt={reply.authorName}
-                                    fallbackTitle={reply.authorName}
-                                    className="w-7 h-7 rounded-full object-cover shrink-0"
-                                  />
+                                <div key={reply.id} className="flex gap-2.5 p-2.5 rounded-2xl bg-white border border-[#E7F2EC]">
+                                  <button
+                                    type="button"
+                                    onClick={() => onNavigate?.('profile', reply.authorUid)}
+                                    className="shrink-0 self-start cursor-pointer"
+                                  >
+                                    <SafeImage
+                                      src={reply.authorAvatar}
+                                      alt={reply.authorName}
+                                      fallbackTitle={reply.authorName}
+                                      className="w-7 h-7 rounded-full object-cover"
+                                    />
+                                  </button>
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-1.5 text-xs">
-                                      <span className="font-semibold text-[#F2F7F5]">{reply.authorName}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => onNavigate?.('profile', reply.authorUid)}
+                                        className="font-bold text-[#0E241C] hover:underline cursor-pointer"
+                                      >
+                                        {reply.authorName}
+                                      </button>
                                       <RoleBadge role={reply.authorRole} />
-                                      <span className="text-[#8FA89F]">@{reply.authorHandle}</span>
-                                      <span className="text-[#4E7567]">·</span>
-                                      <span className="text-[#8FA89F]">{formatRelativeId(reply.createdAt)}</span>
+                                      <span className="text-[#6F877D]">@{reply.authorHandle}</span>
+                                      <span className="text-[#B4C8BD]">·</span>
+                                      <span className="text-[#6F877D]">{formatRelativeId(reply.createdAt)}</span>
                                     </div>
-                                    <p className="text-xs sm:text-sm text-[#DCECE6] mt-0.5 break-words">
+                                    <p className="text-xs sm:text-sm text-[#213A30] mt-0.5 break-words">
                                       {reply.text}
                                     </p>
                                   </div>
@@ -744,57 +737,55 @@ export function FeedView({ onNavigate }: FeedViewProps) {
               );
             })
           )}
-        </RpgPanel>
+        </div>
       </div>
 
-      {/* Compact Right Sidebar: Topics & Trending Tags */}
+      {/* Sidebar Kanan */}
       <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
-        <RpgPanel className="p-4 space-y-3" corners={false}>
-          <h2 className="font-display text-sm font-semibold tracking-wider text-[#D8B66E] uppercase">
-            Topik Diskusi
-          </h2>
+        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+          <h2 className="text-sm font-extrabold text-[#0E241C]">Topik Diskusi</h2>
           <div className="flex flex-wrap gap-2">
             {(['Semua', ...POST_TOPICS] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTopicFilter(t)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                   topicFilter === t
-                    ? 'bg-[#173A2E] text-[#67E8B8] border border-[#67E8B8]/45'
-                    : 'bg-[#081511] text-[#A8BDB5] border border-[#1F4437]/50 hover:text-[#F2F7F5]'
+                    ? 'bg-[#0F3D2E] text-white'
+                    : 'bg-[#F0F7F3] text-[#3F594E] hover:bg-[#E1F1E8]'
                 }`}
               >
                 {t}
               </button>
             ))}
           </div>
-        </RpgPanel>
+        </div>
 
-        <RpgPanel className="p-4 space-y-3" corners={false}>
-          <h2 className="font-display text-sm font-semibold tracking-wider text-[#D8B66E] uppercase">
-            Tagar Populer
-          </h2>
+        <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] p-5 space-y-3">
+          <h2 className="text-sm font-extrabold text-[#0E241C]">Tagar Populer</h2>
           {trendingTags.length === 0 ? (
-            <p className="text-xs text-[#8FA89F]">Tambahkan #hashtag pada postinganmu agar muncul di sini.</p>
+            <p className="text-xs text-[#6F877D]">Tambahkan #hashtag pada postinganmu agar muncul di sini.</p>
           ) : (
             <div className="space-y-1.5">
               {trendingTags.map(([tag, count]) => (
                 <button
                   key={tag}
                   onClick={() => setTagFilter(tagFilter === tag ? '' : tag)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs transition-colors cursor-pointer ${
                     tagFilter === tag
-                      ? 'bg-[#143328] text-[#67E8B8] border border-[#67E8B8]/40'
-                      : 'hover:bg-[#0E221B] text-[#DCECE6]'
+                      ? 'bg-[#0F3D2E] text-white'
+                      : 'bg-[#F4FAF6] text-[#0E241C] hover:bg-[#E6F4EC]'
                   }`}
                 >
-                  <span className="font-semibold">#{tag}</span>
-                  <span className="font-mono tabular-nums text-[#8FA89F]">{count} post</span>
+                  <span className="font-bold">#{tag}</span>
+                  <span className={`tabular-nums ${tagFilter === tag ? 'text-white/80' : 'text-[#5F776D]'}`}>
+                    {count} post
+                  </span>
                 </button>
               ))}
             </div>
           )}
-        </RpgPanel>
+        </div>
       </aside>
     </div>
   );

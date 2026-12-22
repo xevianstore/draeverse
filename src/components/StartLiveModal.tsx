@@ -135,19 +135,19 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#020605]/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <RpgPanel variant="gold" className="w-full max-w-xl shadow-2xl my-auto overflow-hidden">
-        <div className="px-6 py-4 border-b border-[#D8B66E]/35 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
           <div>
-            <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">Start Live Broadcast</h2>
-            <p className="text-xs text-[#98AFA7]">
-              {BRAND_INFO.parentCompany} · Configure stage, privacy, chat, and guest limit.
+            <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">Mulai Siaran Live</h2>
+            <p className="text-xs text-[#5F776D]">
+              {BRAND_INFO.parentCompany} · Atur panggung, privasi, chat, dan batas tamu.
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-[#98AFA7] hover:text-[#F2F7F5] hover:bg-[#10261E] cursor-pointer"
-            aria-label="Close"
+            className="p-2 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
+            aria-label="Tutup"
           >
             <X className="w-5 h-5" />
           </button>
@@ -155,38 +155,38 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">
-              Live Title
+            <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
+              Judul Live
             </label>
             <input
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={LIMITS.TITLE_MAX}
-              placeholder="Acoustic Evening in the Sanctuary"
+              placeholder="Sesi Akustik Malam Ini"
               className="rpg-input w-full px-3.5 py-2.5 text-sm"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">
-                Community
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
+                Komunitas
               </label>
               <select
                 value={communityId}
                 onChange={(e) => setCommunityId(e.target.value)}
                 className="rpg-input w-full px-3.5 py-2.5 text-sm"
               >
-                <option value="">General {BRAND_INFO.parentCompany}</option>
+                <option value="">Umum — {BRAND_INFO.parentCompany}</option>
                 {communities.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">
-                Broadcast Format
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
+                Format Siaran
               </label>
               <select
                 value={hostKind}
@@ -200,21 +200,21 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
           </div>
 
           <div>
-            <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">
-              Description
+            <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
+              Deskripsi
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
               maxLength={600}
-              placeholder="Share what fans can expect during this live..."
+              placeholder="Ceritakan apa yang akan dibahas atau ditampilkan..."
               className="rpg-input w-full px-3.5 py-2.5 text-sm"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E]">
+            <label className="block text-xs font-semibold text-[#0F3D2E]">
               Gambar Cover (opsional — gratis via Cloudinary atau Link URL)
             </label>
             <input
@@ -228,39 +228,39 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
                 type="file"
                 accept="image/*"
                 onChange={(e) => setCoverFile(e.target.files?.[0] || null)}
-                className="w-full text-xs text-[#98AFA7] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-[#67E8B8]/40 file:bg-[#0D2B20] file:text-[#67E8B8] file:font-medium cursor-pointer"
+                className="w-full text-xs text-[#5F776D] file:mr-3 file:py-1.5 file:px-3.5 file:rounded-full file:border-0 file:bg-[#E6F4EC] file:text-[#0F3D2E] file:font-semibold cursor-pointer"
               />
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">Access</label>
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Akses</label>
               <select
                 value={visibility}
                 onChange={(e) => setVisibility(e.target.value as 'public' | 'community')}
                 className="rpg-input w-full px-3.5 py-2 text-sm"
               >
-                <option value="public">Public</option>
-                <option value="community">Community Only</option>
+                <option value="public">Publik</option>
+                <option value="community">Khusus Komunitas</option>
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">Slow Mode</label>
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Slow Mode</label>
               <select
                 value={slowModeSec}
                 onChange={(e) => setSlowModeSec(Number(e.target.value))}
                 className="rpg-input w-full px-3.5 py-2 text-sm"
               >
-                <option value={0}>Off</option>
-                <option value={5}>5 seconds</option>
-                <option value={15}>15 seconds</option>
-                <option value={30}>30 seconds</option>
-                <option value={60}>60 seconds</option>
+                <option value={0}>Mati</option>
+                <option value={5}>5 detik</option>
+                <option value={15}>15 detik</option>
+                <option value={30}>30 detik</option>
+                <option value={60}>60 detik</option>
               </select>
             </div>
             <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1">Max On-Screen</label>
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Maks Tampil</label>
               <select
                 value={maxParticipants}
                 onChange={(e) => setMaxParticipants(Number(e.target.value))}
@@ -273,38 +273,38 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-5 pt-1 text-sm text-[#B7CBC3]">
+          <div className="flex flex-wrap gap-5 pt-1 text-sm text-[#2A4238]">
             <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={chatEnabled} onChange={(e) => setChatEnabled(e.target.checked)} className="accent-[#67E8B8]" />
+              <input type="checkbox" checked={chatEnabled} onChange={(e) => setChatEnabled(e.target.checked)} className="accent-[#0F3D2E]" />
               Live Chat
             </label>
             <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={allowGifts} onChange={(e) => setAllowGifts(e.target.checked)} className="accent-[#67E8B8]" />
-              Gifts &amp; Reactions
+              <input type="checkbox" checked={allowGifts} onChange={(e) => setAllowGifts(e.target.checked)} className="accent-[#0F3D2E]" />
+              Gift &amp; Reaksi
             </label>
             <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={allowReplay} onChange={(e) => setAllowReplay(e.target.checked)} className="accent-[#67E8B8]" />
-              Allow Replay Recording
+              <input type="checkbox" checked={allowReplay} onChange={(e) => setAllowReplay(e.target.checked)} className="accent-[#0F3D2E]" />
+              Izinkan Replay
             </label>
           </div>
 
           {error && (
-            <p className="text-xs text-[#FCA5A5] bg-[#2C1012] border border-[#F87171]/50 rounded-lg p-3">
+            <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-2xl p-3">
               {error}
             </p>
           )}
 
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer">
-              Cancel
+          <div className="flex justify-end gap-2.5 pt-2">
+            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer">
+              Batal
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rpg-btn-gold inline-flex items-center gap-2 px-5 py-2.5 text-xs font-display tracking-wider uppercase disabled:opacity-60 cursor-pointer"
+              className="rpg-btn-gold inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-60 cursor-pointer"
             >
               <Radio className="w-4 h-4" />
-              {submitting ? 'Opening Stage...' : 'Go Live'}
+              {submitting ? 'Membuka Live...' : 'Mulai Live'}
             </button>
           </div>
         </form>

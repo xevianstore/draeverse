@@ -89,8 +89,15 @@ async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction
     const decoded = await adminAuth.verifyIdToken(match[1]);
     req.user = decoded;
     next();
-  } catch {
-    res.status(401).json({ error: 'INVALID_TOKEN', message: 'Invalid or expired authentication token.' });
+  } catch (err) {
+    const code = (err as { code?: string })?.code || 'unknown';
+    const detail = err instanceof Error ? err.message : String(err);
+    console.error('Firebase verifyIdToken error:', code, detail);
+    res.status(401).json({
+      error: 'INVALID_TOKEN',
+      message: 'Sesi login tidak valid atau kedaluwarsa. Coba keluar lalu Masuk lagi dengan Google.',
+      code,
+    });
   }
 }
 
@@ -276,17 +283,22 @@ async function startServer() {
       return;
     }
 
-    const nextUrl = typeof body.url === 'string' && body.url.trim() ? body.url.trim() : existing.url;
+    const nextUrl = typeof body.url === 'string' && body.url.trim()
+      ? body.url.replace(/\s+/g, '')
+      : existing.url;
     if (nextUrl && !/^wss?:\/\/.+/i.test(nextUrl)) {
-      res.status(400).json({ error: 'INVALID_URL', message: 'LiveKit URL must start with wss:// or ws://.' });
+      res.status(400).json({ error: 'INVALID_URL', message: 'LiveKit URL wajib diawali wss:// atau ws://.' });
       return;
     }
+
+    const cleanKey = typeof body.apiKey === 'string' ? body.apiKey.replace(/\s+/g, '') : '';
+    const cleanSecret = typeof body.apiSecret === 'string' ? body.apiSecret.replace(/\s+/g, '') : '';
 
     const next: Partial<LiveKitServerConfig> = {
       ...existing,
       url: nextUrl,
-      apiKey: typeof body.apiKey === 'string' && body.apiKey.trim() ? body.apiKey.trim() : existing.apiKey,
-      apiSecret: typeof body.apiSecret === 'string' && body.apiSecret.trim() ? body.apiSecret.trim() : existing.apiSecret,
+      apiKey: cleanKey || existing.apiKey,
+      apiSecret: cleanSecret || existing.apiSecret,
       maxLiveParticipants: Math.min(8, Math.max(2, Number(body.maxLiveParticipants ?? existing.maxLiveParticipants ?? 4))),
       maxShortDurationSec: Math.min(600, Math.max(15, Number(body.maxShortDurationSec ?? existing.maxShortDurationSec ?? 180))),
     };
@@ -312,11 +324,15 @@ async function startServer() {
     try {
       const client = new RoomServiceClient(httpUrlFromWs(cfg.url), cfg.apiKey, cfg.apiSecret);
       const rooms = await client.listRooms();
-      res.json({ ok: true, roomCount: rooms.length, message: `Connected to LiveKit (${rooms.length} active room${rooms.length === 1 ? '' : 's'}).` });
+      res.json({ ok: true, roomCount: rooms.length, message: `Terhubung ke LiveKit! (${rooms.length} ruang aktif)` });
     } catch (err) {
+      const raw = err instanceof Error ? err.message : 'Unable to reach LiveKit server.';
+      const isBadCreds = /invalid token|unauthorized|401|forbidden/i.test(raw);
       res.status(502).json({
         ok: false,
-        message: err instanceof Error ? err.message : 'Unable to reach LiveKit server.',
+        message: isBadCreds
+          ? 'LiveKit menolak kredensial (invalid token). Pastikan API Key & API Secret disalin utuh tanpa spasi dari proyek LiveKit yang SAMA dengan WebSocket URL (wss://...), posisi Key dan Secret tidak tertukar, dan bukan JWT Token.'
+          : raw,
       });
     }
   });

@@ -55,32 +55,34 @@ export function ReportModal({ targetType, targetId, targetLabel, onClose }: Repo
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[70] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
       <RpgPanel variant="gold" className="w-full max-w-md p-6">
-        <div className="flex items-start justify-between gap-4 mb-4">
+        <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex items-center gap-2.5">
-            <Flag className="w-4 h-4 text-[#E5484D]" />
-            <h2 className="font-display text-xl font-bold text-[#F2F7F5]">Submit Report</h2>
+            <div className="w-9 h-9 rounded-2xl bg-[#FEF2F2] flex items-center justify-center">
+              <Flag className="w-4 h-4 text-[#DC2626]" />
+            </div>
+            <h2 className="text-lg font-bold text-[#0E241C]">Kirim Laporan</h2>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-[#98AFA7] hover:bg-[#142D24] cursor-pointer" aria-label="Close">
+          <button onClick={onClose} className="p-2 rounded-full text-[#5F776D] hover:bg-[#EFF7F2] hover:text-[#0E241C] cursor-pointer" aria-label="Tutup">
             <X className="w-4 h-4" />
           </button>
         </div>
-        <p className="text-sm text-[#98AFA7] mb-5">
-          Reporting <span className="font-medium text-[#F2F7F5]">{targetLabel}</span>
+        <p className="text-sm text-[#5F776D] mb-4">
+          Melaporkan <span className="font-semibold text-[#0E241C]">{targetLabel}</span>
         </p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             {REPORT_REASONS.map((opt) => (
               <label
                 key={opt}
-                className={`flex items-center gap-3 p-3 rounded-lg border text-sm cursor-pointer transition-colors ${
+                className={`flex items-center gap-3 p-3 rounded-2xl border text-sm cursor-pointer transition-colors ${
                   reason === opt
-                    ? 'border-[#67E8B8]/70 bg-[#143328] text-[#F2F7F5]'
-                    : 'border-[#1F4437] bg-[#07120E] text-[#98AFA7] hover:border-[#D8B66E]/50'
+                    ? 'border-[#22B976] bg-[#E6F4EC] text-[#0E241C] font-medium'
+                    : 'border-[#E2EFE7] bg-[#F4FAF6] text-[#5F776D] hover:border-[#B7DFC9]'
                 }`}
               >
-                <input type="radio" name="reportReason" value={opt} checked={reason === opt} onChange={() => setReason(opt)} className="accent-[#67E8B8]" />
+                <input type="radio" name="reportReason" value={opt} checked={reason === opt} onChange={() => setReason(opt)} className="accent-[#0F3D2E]" />
                 <span>{opt}</span>
               </label>
             ))}
@@ -90,15 +92,15 @@ export function ReportModal({ targetType, targetId, targetLabel, onClose }: Repo
             onChange={(e) => setNotes(e.target.value)}
             maxLength={350}
             rows={3}
-            placeholder="Additional details for Draevens Ent moderators..."
-            className="rpg-input w-full rounded-lg px-3.5 py-2.5 text-sm"
+            placeholder="Tambahkan detail untuk moderator Draevens Ent..."
+            className="rpg-input w-full px-3.5 py-2.5 text-sm"
           />
-          <div className="flex justify-end gap-3 pt-2">
-            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 rounded-lg text-xs cursor-pointer">
-              Cancel
+          <div className="flex justify-end gap-2.5 pt-1">
+            <button type="button" onClick={onClose} className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer">
+              Batal
             </button>
-            <button type="submit" disabled={submitting} className="px-5 py-2 rounded-lg bg-[#E5484D] text-white text-xs font-display font-semibold tracking-wider uppercase hover:bg-[#c9383d] disabled:opacity-60 cursor-pointer">
-              {submitting ? 'Sending...' : 'Send Report'}
+            <button type="submit" disabled={submitting} className="px-5 py-2 rounded-full bg-[#DC2626] text-white text-xs font-semibold hover:bg-[#B91C1C] disabled:opacity-60 cursor-pointer">
+              {submitting ? 'Mengirim...' : 'Kirim Laporan'}
             </button>
           </div>
         </form>

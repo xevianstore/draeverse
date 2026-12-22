@@ -43,32 +43,32 @@ export function InviteBanner({ onAcceptStream }: { onAcceptStream: (streamId: st
 
   return (
     <div className="fixed top-16 md:top-20 left-1/2 -translate-x-1/2 z-[65] w-[calc(100%-2rem)] max-w-lg">
-      <RpgPanel variant="gold" className="px-4 py-3.5 flex items-center justify-between gap-4">
+      <RpgPanel variant="gold" className="px-4 py-3 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-[#143328] border border-[#67E8B8]/50 flex items-center justify-center shrink-0">
-            <Radio className="w-4 h-4 text-[#67E8B8]" />
+          <div className="w-10 h-10 rounded-2xl bg-[#E6F4EC] flex items-center justify-center shrink-0">
+            <Radio className="w-4 h-4 text-[#0F3D2E]" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-display tracking-widest uppercase text-[#D8B66E]">Live Stage Summon</p>
-            <p className="text-sm font-semibold text-[#F2F7F5] truncate">
-              {invite.hostName} invited you to &ldquo;{invite.streamTitle}&rdquo;
+            <p className="text-[11px] font-semibold text-[#1AA266]">Undangan Live Stage</p>
+            <p className="text-sm font-semibold text-[#0E241C] truncate">
+              {invite.hostName} mengundangmu ke &ldquo;{invite.streamTitle}&rdquo;
             </p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
             onClick={() => void handleRespond('rejected')}
-            className="rpg-btn-ghost p-2 rounded-lg cursor-pointer"
-            aria-label="Decline invitation"
+            className="rpg-btn-ghost p-2 cursor-pointer"
+            aria-label="Tolak undangan"
           >
             <X className="w-4 h-4" />
           </button>
           <button
             onClick={() => void handleRespond('accepted')}
-            className="rpg-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-display tracking-wider uppercase cursor-pointer whitespace-nowrap"
+            className="rpg-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer whitespace-nowrap"
           >
             <Check className="w-3.5 h-3.5" />
-            Join
+            Gabung
           </button>
         </div>
       </RpgPanel>

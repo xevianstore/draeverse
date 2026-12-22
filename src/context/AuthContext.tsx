@@ -64,13 +64,15 @@ interface AuthContextValue {
   markNotificationRead: (notifId: string) => Promise<void>;
   markAllNotificationsRead: () => Promise<void>;
   updateNotificationPrefs: (prefs: Partial<Pick<UserPrivateInfo, 'notifyLiveStart' | 'notifyFollowedLive' | 'notifyGuestInvite' | 'notifyScheduledEvent'>>) => Promise<void>;
-  updateProfileFields: (fields: Partial<Pick<UserProfile, 'displayName' | 'username' | 'bio' | 'communityId'>>) => Promise<void>;
+  updateProfileFields: (fields: Partial<Pick<UserProfile, 'displayName' | 'username' | 'avatarUrl' | 'bio' | 'communityId'>>) => Promise<void>;
 }
 
 const DEFAULT_CONFIG: PlatformPublicConfig = {
   maxShortDurationSec: LIMITS.DEFAULT_SHORT_DURATION_SEC,
   maxLiveParticipants: LIMITS.DEFAULT_LIVE_PARTICIPANTS,
   liveKitUrl: '',
+  cloudinaryCloudName: '',
+  cloudinaryUploadPreset: '',
   isPublic: true,
 };
 
@@ -127,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             maxShortDurationSec: data.maxShortDurationSec || LIMITS.DEFAULT_SHORT_DURATION_SEC,
             maxLiveParticipants: data.maxLiveParticipants || LIMITS.DEFAULT_LIVE_PARTICIPANTS,
             liveKitUrl: data.liveKitUrl || '',
+            cloudinaryCloudName: data.cloudinaryCloudName || '',
+            cloudinaryUploadPreset: data.cloudinaryUploadPreset || '',
             isPublic: true,
           });
         }
@@ -287,12 +291,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const toggleFollow = useCallback(
     async (targetUid: string, targetName: string): Promise<boolean> => {
-      if (!user) throw new Error('Sign in to follow artists.');
+      if (!user) throw new Error('Masuk terlebih dahulu untuk mengikuti pengguna.');
+      if (!targetUid || targetUid === user.uid) return false;
       const followId = `${user.uid}_${targetUid}`;
       const followRef = doc(db, 'follows', followId);
+      const targetRef = doc(db, 'users', targetUid);
+      const selfRef = doc(db, 'users', user.uid);
       try {
         if (followedUids.has(targetUid)) {
           await deleteDoc(followRef);
+          const [targetSnap, selfSnap] = await Promise.all([
+            getDoc(targetRef).catch(() => null),
+            getDoc(selfRef).catch(() => null),
+          ]);
+          if (targetSnap?.exists() && Number(targetSnap.data().followerCount || 0) > 0) {
+            await updateDoc(targetRef, {
+              followerCount: increment(-1),
+              updatedAt: serverTimestamp(),
+            }).catch(() => {});
+          }
+          if (selfSnap?.exists() && Number(selfSnap.data().followingCount || 0) > 0) {
+            await updateDoc(selfRef, {
+              followingCount: increment(-1),
+              updatedAt: serverTimestamp(),
+            }).catch(() => {});
+          }
           return false;
         }
         await setDoc(followRef, {
@@ -301,14 +324,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           targetName: targetName.slice(0, 80),
           createdAt: serverTimestamp(),
         });
-        // Update target public user follower count if present
-        const targetRef = doc(db, 'users', targetUid);
-        const targetSnap = await getDoc(targetRef);
-        if (targetSnap.exists()) {
+        const [targetSnap, selfSnap] = await Promise.all([
+          getDoc(targetRef).catch(() => null),
+          getDoc(selfRef).catch(() => null),
+        ]);
+        if (targetSnap?.exists()) {
           await updateDoc(targetRef, {
             followerCount: increment(1),
             updatedAt: serverTimestamp(),
-          });
+          }).catch(() => {});
+        }
+        if (selfSnap?.exists()) {
+          await updateDoc(selfRef, {
+            followingCount: increment(1),
+            updatedAt: serverTimestamp(),
+          }).catch(() => {});
         }
         return true;
       } catch (err) {
@@ -357,7 +387,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const updateProfileFields = useCallback(
-    async (fields: Partial<Pick<UserProfile, 'displayName' | 'username' | 'bio' | 'communityId'>>) => {
+    async (fields: Partial<Pick<UserProfile, 'displayName' | 'username' | 'avatarUrl' | 'bio' | 'communityId'>>) => {
       if (!user) return;
       try {
         await updateDoc(doc(db, 'users', user.uid), {

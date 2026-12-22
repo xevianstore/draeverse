@@ -38,20 +38,20 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="min-h-screen bg-[#040A08] text-[#F2F7F5] flex items-center justify-center p-6">
+        <div className="min-h-screen bg-[#F4FAF6] text-[#0E241C] flex items-center justify-center p-6">
           <RpgPanel variant="gold" className="max-w-md w-full p-8 text-center">
-            <h1 className="font-display text-2xl font-bold text-[#D8B66E] mb-3">
-              A Ripple Beyond the Gate
+            <h1 className="text-xl font-bold text-[#0F3D2E] mb-2">
+              Terjadi Kendala Sementara
             </h1>
-            <p className="text-sm text-[#98AFA7] mb-6 leading-relaxed break-words">
+            <p className="text-sm text-[#5F776D] mb-6 leading-relaxed break-words">
               {readable}
             </p>
             <button
               onClick={() => window.location.reload()}
-              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-display tracking-wider uppercase cursor-pointer"
+              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-sm cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
-              Reload DRAEVERSE
+              Muat Ulang DRAEVERSE
             </button>
           </RpgPanel>
         </div>

@@ -18,20 +18,48 @@ export interface AdminLiveKitConfig {
   maxShortDurationSec: number;
 }
 
-async function getAuthHeaders(): Promise<HeadersInit> {
+async function getAuthHeaders(forceRefresh = false): Promise<HeadersInit> {
   const user = auth.currentUser;
-  if (!user) throw new Error('Please sign in first.');
-  const token = await user.getIdToken();
+  if (!user) throw new Error('Silakan masuk dengan Google terlebih dahulu.');
+  const token = await user.getIdToken(forceRefresh);
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${token}`,
   };
 }
 
+async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Response> {
+  const headers = await getAuthHeaders(false);
+  let res = await fetch(url, {
+    ...init,
+    headers: { ...headers, ...(init.headers || {}) },
+  });
+
+  // Auto-retry once with a force-refreshed Firebase ID token if token expired/invalid
+  if (res.status === 401 && auth.currentUser) {
+    const freshHeaders = await getAuthHeaders(true);
+    res = await fetch(url, {
+      ...init,
+      headers: { ...freshHeaders, ...(init.headers || {}) },
+    });
+  }
+
+  return res;
+}
+
+async function readJsonSafe<T>(res: Response): Promise<T & { error?: string; message?: string }> {
+  const text = await res.text();
+  try {
+    return (text ? JSON.parse(text) : {}) as T & { error?: string; message?: string };
+  } catch {
+    return { message: text || 'Respons server tidak valid.' } as T & { error?: string; message?: string };
+  }
+}
+
 export async function fetchLiveKitStatus(): Promise<LiveKitStatus> {
   const res = await fetch('/api/livekit/status');
-  if (!res.ok) throw new Error('Unable to check LiveKit status.');
-  return (await res.json()) as LiveKitStatus;
+  if (!res.ok) throw new Error('Tidak dapat mengecek status LiveKit.');
+  return (await readJsonSafe<LiveKitStatus>(res)) as LiveKitStatus;
 }
 
 export async function requestLiveKitToken(payload: {
@@ -39,49 +67,42 @@ export async function requestLiveKitToken(payload: {
   displayName: string;
   role: 'host' | 'guest' | 'viewer';
 }): Promise<{ token: string; serverUrl: string; role: string }> {
-  const headers = await getAuthHeaders();
-  const res = await fetch('/api/livekit/token', {
+  const res = await fetchWithAuth('/api/livekit/token', {
     method: 'POST',
-    headers,
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
+  const data = await readJsonSafe<{ token: string; serverUrl: string; role: string }>(res);
   if (!res.ok) {
-    const err = new Error(data.message || 'Unable to connect to LiveKit.');
+    const err = new Error(data.message || 'Gagal terhubung ke LiveKit.');
     (err as Error & { code?: string }).code = data.error;
     throw err;
   }
-  return data as { token: string; serverUrl: string; role: string };
+  return data;
 }
 
 export async function kickLiveKitParticipant(roomName: string, targetIdentity: string): Promise<void> {
-  const headers = await getAuthHeaders();
-  const res = await fetch('/api/livekit/kick', {
+  const res = await fetchWithAuth('/api/livekit/kick', {
     method: 'POST',
-    headers,
     body: JSON.stringify({ roomName, targetIdentity }),
   });
   if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.message || 'Failed to remove participant from room.');
+    const data = await readJsonSafe(res);
+    throw new Error(data.message || 'Gagal mengeluarkan peserta dari ruang.');
   }
 }
 
 export async function endLiveKitRoom(roomName: string): Promise<void> {
-  const headers = await getAuthHeaders();
-  await fetch('/api/livekit/end', {
+  await fetchWithAuth('/api/livekit/end', {
     method: 'POST',
-    headers,
     body: JSON.stringify({ roomName }),
   });
 }
 
 export async function fetchAdminLiveKitConfig(): Promise<AdminLiveKitConfig> {
-  const headers = await getAuthHeaders();
-  const res = await fetch('/api/admin/livekit', { headers });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Unable to load LiveKit settings.');
-  return data as AdminLiveKitConfig;
+  const res = await fetchWithAuth('/api/admin/livekit');
+  const data = await readJsonSafe<AdminLiveKitConfig>(res);
+  if (!res.ok) throw new Error(data.message || 'Gagal memuat pengaturan LiveKit.');
+  return data;
 }
 
 export async function saveAdminLiveKitConfig(payload: {
@@ -92,24 +113,20 @@ export async function saveAdminLiveKitConfig(payload: {
   maxShortDurationSec?: number;
   clearCredentials?: boolean;
 }): Promise<{ ok: boolean; configured?: boolean }> {
-  const headers = await getAuthHeaders();
-  const res = await fetch('/api/admin/livekit', {
+  const res = await fetchWithAuth('/api/admin/livekit', {
     method: 'PUT',
-    headers,
     body: JSON.stringify(payload),
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'Unable to save configuration.');
-  return data as { ok: boolean; configured?: boolean };
+  const data = await readJsonSafe<{ ok: boolean; configured?: boolean }>(res);
+  if (!res.ok) throw new Error(data.message || 'Gagal menyimpan konfigurasi LiveKit.');
+  return data;
 }
 
 export async function testAdminLiveKitConnection(): Promise<{ ok: boolean; message: string; roomCount?: number }> {
-  const headers = await getAuthHeaders();
-  const res = await fetch('/api/admin/livekit/test', {
+  const res = await fetchWithAuth('/api/admin/livekit/test', {
     method: 'POST',
-    headers,
   });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.message || 'LiveKit connection test failed.');
-  return data as { ok: boolean; message: string; roomCount?: number };
+  const data = await readJsonSafe<{ ok: boolean; message: string; roomCount?: number }>(res);
+  if (!res.ok) throw new Error(data.message || 'Tes koneksi LiveKit gagal.');
+  return data;
 }

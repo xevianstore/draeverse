@@ -1,265 +1,1119 @@
-import { useEffect, useState } from 'react';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
-import { Bell, Bookmark, Film, LogOut, Shield } from 'lucide-react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  collection,
+  doc,
+  documentId,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+} from 'firebase/firestore';
+import {
+  BadgeCheck,
+  Bell,
+  Bookmark,
+  Camera,
+  ChevronLeft,
+  Film,
+  Grid3X3,
+  Heart,
+  LogOut,
+  MessageCircle,
+  MessageSquareText,
+  Play,
+  Plus,
+  Search,
+  Settings,
+  Share2,
+  Shield,
+  UserCheck,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
-import { RpgArtCard, RpgDivider, RpgPanel } from '../components/RpgUi';
+import { RpgArtCard } from '../components/RpgUi';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { BRAND_INFO, DRAEVERSE_LOGO } from '../lib/assets';
-import { db } from '../lib/firebase';
-import { formatCount, NavRoute, ShortVideo } from '../lib/types';
+import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { getCloudinarySettings, uploadToCloudinary } from '../lib/mediaUpload';
+import {
+  Artist,
+  formatCount,
+  formatDuration,
+  NavRoute,
+  Post,
+  ShortVideo,
+  UserProfile,
+} from '../lib/types';
 
-export function ProfileView({ onNavigate }: { onNavigate: (route: NavRoute, refId?: string) => void }) {
+interface ProfileViewProps {
+  targetUid?: string;
+  onBack?: () => void;
+  onNavigate: (route: NavRoute, refId?: string) => void;
+}
+
+type ProfileTab = 'shorts' | 'posts' | 'liked' | 'saved';
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    out.push(items.slice(i, i + size));
+  }
+  return out;
+}
+
+export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps) {
   const {
     user,
-    profile,
+    profile: myProfile,
     privateInfo,
     isStaff,
+    followedUids,
+    platformConfig,
     signIn,
     signOut,
+    toggleFollow,
     updateProfileFields,
     updateNotificationPrefs,
   } = useAuth();
   const { showToast } = useToast();
+
+  const effectiveUid = targetUid || user?.uid || '';
+  const isOwnProfile = Boolean(user && effectiveUid === user.uid);
+
+  const [viewedProfile, setViewedProfile] = useState<UserProfile | null>(null);
+  const [artistCard, setArtistCard] = useState<Artist | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
+  const [profileNotFound, setProfileNotFound] = useState(false);
+
+  const [shorts, setShorts] = useState<ShortVideo[]>([]);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [likedShorts, setLikedShorts] = useState<ShortVideo[]>([]);
+  const [savedShorts, setSavedShorts] = useState<ShortVideo[]>([]);
+  const [loadingContent, setLoadingContent] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<ProfileTab>('shorts');
+  const [followBusy, setFollowBusy] = useState(false);
+  const [dmBusy, setDmBusy] = useState(false);
+
+  // Settings / Edit Profile Modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTab, setEditTab] = useState<'profile' | 'notifications'>('profile');
   const [displayName, setDisplayName] = useState('');
   const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
-  const [myShorts, setMyShorts] = useState<ShortVideo[]>([]);
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Sync own profile edits
   useEffect(() => {
-    if (profile) {
-      setDisplayName(profile.displayName || '');
-      setUsername(profile.username || '');
-      setBio(profile.bio || '');
+    if (isOwnProfile && myProfile) {
+      setViewedProfile(myProfile);
+      setProfileNotFound(false);
+      setDisplayName(myProfile.displayName || '');
+      setUsername(myProfile.username || '');
+      setBio(myProfile.bio || '');
+      setAvatarUrl(myProfile.avatarUrl || '');
     }
-  }, [profile]);
+  }, [isOwnProfile, myProfile]);
 
+  // Reset tab when switching user
   useEffect(() => {
-    if (!user) return;
-    void (async () => {
+    if (!isOwnProfile && (activeTab === 'liked' || activeTab === 'saved')) {
+      setActiveTab('shorts');
+    }
+  }, [isOwnProfile, activeTab]);
+
+  // Fetch public profile when viewing someone else
+  useEffect(() => {
+    if (!effectiveUid) {
+      setViewedProfile(null);
+      setArtistCard(null);
+      setProfileNotFound(false);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      if (!isOwnProfile) setLoadingProfile(true);
       try {
-        const snap = await getDocs(
-          query(collection(db, 'shortVideos'), where('creatorUid', '==', user.uid), limit(18))
-        );
-        setMyShorts(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) })));
+        const [userSnap, artistSnap] = await Promise.all([
+          isOwnProfile ? Promise.resolve(null) : getDoc(doc(db, 'users', effectiveUid)),
+          getDocs(query(collection(db, 'artists'), where('ownerUid', '==', effectiveUid), limit(1))),
+        ]);
+        if (cancelled) return;
+
+        if (!artistSnap.empty) {
+          setArtistCard({
+            id: artistSnap.docs[0].id,
+            ...(artistSnap.docs[0].data() as Omit<Artist, 'id'>),
+          });
+        } else {
+          setArtistCard(null);
+        }
+
+        if (!isOwnProfile) {
+          if (userSnap && userSnap.exists()) {
+            setViewedProfile(userSnap.data() as UserProfile);
+            setProfileNotFound(false);
+          } else if (!artistSnap.empty) {
+            const a = artistSnap.docs[0].data() as Artist;
+            setViewedProfile({
+              uid: effectiveUid,
+              displayName: a.stageName,
+              username: a.handle,
+              avatarUrl: a.avatarUrl || '',
+              bio: a.bio || '',
+              role: 'artist',
+              isVerified: a.isVerified,
+              followerCount: a.followerCount || 0,
+              followingCount: 0,
+            });
+            setProfileNotFound(false);
+          } else {
+            setViewedProfile(null);
+            setProfileNotFound(true);
+          }
+        }
       } catch (err) {
-        console.error('My shorts load error:', err);
+        console.error('Public profile load error:', err);
+        if (!cancelled && !isOwnProfile) setProfileNotFound(true);
+      } finally {
+        if (!cancelled) setLoadingProfile(false);
       }
     })();
-  }, [user?.uid]);
 
-  if (!user) {
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveUid, isOwnProfile]);
+
+  // Load shorts, posts, and (for own profile) liked/saved shorts
+  useEffect(() => {
+    if (!effectiveUid) {
+      setShorts([]);
+      setPosts([]);
+      setLikedShorts([]);
+      setSavedShorts([]);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      setLoadingContent(true);
+      try {
+        const shortsQuery = isOwnProfile
+          ? query(collection(db, 'shortVideos'), where('creatorUid', '==', effectiveUid), limit(30))
+          : query(
+              collection(db, 'shortVideos'),
+              where('creatorUid', '==', effectiveUid),
+              where('visibility', '==', 'public'),
+              limit(30)
+            );
+        const postsQuery = query(collection(db, 'posts'), where('authorUid', '==', effectiveUid), limit(30));
+
+        const [shSnap, pSnap] = await Promise.all([
+          getDocs(shortsQuery),
+          getDocs(postsQuery),
+        ]);
+        if (cancelled) return;
+
+        setShorts(
+          shSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) }))
+            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+        );
+        setPosts(
+          pSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Post, 'id'>) }))
+            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+        );
+
+        if (isOwnProfile && user) {
+          const [likeSnap, bmSnap] = await Promise.all([
+            getDocs(query(collection(db, 'videoLikes'), where('userId', '==', user.uid), limit(30))),
+            getDocs(query(collection(db, 'videoBookmarks'), where('userId', '==', user.uid), limit(30))),
+          ]);
+          const likeIds = likeSnap.docs.map((d) => d.data().videoId as string).filter(Boolean);
+          const bmIds = bmSnap.docs.map((d) => d.data().videoId as string).filter(Boolean);
+
+          const fetchByIds = async (ids: string[]) => {
+            const results: ShortVideo[] = [];
+            for (const chunk of chunkArray(Array.from(new Set(ids)), 10)) {
+              const s = await getDocs(
+                query(collection(db, 'shortVideos'), where(documentId(), 'in', chunk), limit(10))
+              );
+              s.docs.forEach((docSnap) => {
+                results.push({ id: docSnap.id, ...(docSnap.data() as Omit<ShortVideo, 'id'>) });
+              });
+            }
+            return results.sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+          };
+
+          const [likedList, savedList] = await Promise.all([fetchByIds(likeIds), fetchByIds(bmIds)]);
+          if (!cancelled) {
+            setLikedShorts(likedList);
+            setSavedShorts(savedList);
+          }
+        } else {
+          setLikedShorts([]);
+          setSavedShorts([]);
+        }
+      } catch (err) {
+        console.error('Profile content load error:', err);
+      } finally {
+        if (!cancelled) setLoadingContent(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveUid, isOwnProfile, user?.uid]);
+
+  const totalLikes = useMemo(() => {
+    const shortLikes = shorts.reduce((sum, s) => sum + (s.likesCount || 0), 0);
+    const postLikes = posts.reduce((sum, p) => sum + (p.likesCount || 0), 0);
+    return shortLikes + postLikes;
+  }, [shorts, posts]);
+
+  const featuredShort = shorts[0] || null;
+  const featuredPost = posts[0] || null;
+  const isFollowing = Boolean(effectiveUid && followedUids.has(effectiveUid));
+  const isVerifiedBadge = Boolean(
+    viewedProfile?.isVerified ||
+      viewedProfile?.role === 'artist' ||
+      viewedProfile?.role === 'admin' ||
+      viewedProfile?.role === 'staff' ||
+      artistCard?.isVerified
+  );
+
+  // Guest viewing their own profile tab (not signed in & no targetUid)
+  if (!effectiveUid) {
     return (
-      <div className="max-w-lg mx-auto px-4 pt-16 pb-12 fx-enter">
-        <RpgPanel variant="gold" className="p-8 sm:p-10 text-center space-y-5">
-          <div className="w-24 h-24 mx-auto rounded-2xl overflow-hidden border border-[#67E8B8]/50 shadow-[0_0_32px_rgba(103,232,184,0.22)]">
+      <div className="max-w-md mx-auto px-4 pt-12 pb-12 fx-enter">
+        <div className="rounded-[32px] bg-[#0F3D2E] p-8 sm:p-10 text-center text-white shadow-[0_18px_44px_rgba(15,61,46,0.22)] space-y-5">
+          <div className="w-20 h-20 mx-auto rounded-3xl overflow-hidden ring-2 ring-[#4CE39F]/50 shadow-lg">
             <img src={DRAEVERSE_LOGO} alt="DRAEVERSE" className="w-full h-full object-cover" />
           </div>
-          <p className="text-[11px] font-display tracking-[0.22em] text-[#D8B66E] uppercase">
-            {BRAND_INFO.parentCompany}
-          </p>
-          <h1 className="font-display text-3xl font-semibold text-[#F2F7F5]">Enter Your Chamber</h1>
-          <p className="text-sm text-[#98AFA7] leading-relaxed">
-            Sign in with Google to upload Shorts, host or join multi-guest Live broadcasts, follow artists, save favorites, and manage live alerts.
+          <p className="text-xs font-semibold text-[#7BE4B2]">{BRAND_INFO.parentCompany}</p>
+          <h1 className="text-2xl font-extrabold">Profil Publikmu Menanti</h1>
+          <p className="text-sm text-white/75 leading-relaxed">
+            Masuk dengan Google untuk membuat profil publik, mengunggah Shorts, mengikuti kreator, dan berkirim pesan.
           </p>
           <button
             onClick={() => void signIn()}
-            className="rpg-btn-primary px-6 py-3 text-xs font-display tracking-[0.16em] uppercase cursor-pointer"
+            className="w-full py-3.5 rounded-full bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] font-bold text-sm shadow-md transition-transform active:scale-[0.98] cursor-pointer"
           >
-            Sign In with Google
+            Masuk dengan Google
           </button>
-        </RpgPanel>
+          <button
+            onClick={() => onNavigate('discover')}
+            className="w-full py-3 rounded-full bg-white/12 hover:bg-white/20 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            Cari Kreator &amp; Konten
+          </button>
+        </div>
       </div>
     );
   }
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleFollowToggle = async () => {
+    if (!user) {
+      await signIn();
+      return;
+    }
+    if (!viewedProfile || isOwnProfile || followBusy) return;
+    setFollowBusy(true);
+    try {
+      const added = await toggleFollow(viewedProfile.uid, viewedProfile.displayName);
+      setViewedProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              followerCount: Math.max(0, (prev.followerCount || 0) + (added ? 1 : -1)),
+            }
+          : prev
+      );
+      showToast(
+        added ? `Mengikuti ${viewedProfile.displayName}` : `Berhenti mengikuti ${viewedProfile.displayName}`,
+        'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal memperbarui status ikuti.', 'error');
+    } finally {
+      setFollowBusy(false);
+    }
+  };
+
+  const handleStartDm = async () => {
+    if (!user) {
+      await signIn();
+      return;
+    }
+    if (!viewedProfile || isOwnProfile || dmBusy) return;
+    setDmBusy(true);
+    const sorted = [user.uid, viewedProfile.uid].sort();
+    const roomId = `dm_${sorted[0]}_${sorted[1]}`.slice(0, 120);
+    const myName = myProfile?.displayName || user.displayName || 'Penggemar';
+    try {
+      await setDoc(
+        doc(db, 'chatRooms', roomId),
+        {
+          name: `${myName} & ${viewedProfile.displayName}`.slice(0, 80),
+          description: `Pesan pribadi antara ${myName} dan ${viewedProfile.displayName}`.slice(0, 240),
+          kind: 'dm',
+          topic: 'DM',
+          participantUids: sorted,
+          createdByUid: user.uid,
+          lastMessageText: 'Mulai obrolan pribadi!',
+          lastMessageAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      onNavigate('chat', roomId);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `chatRooms/${roomId}`);
+    } finally {
+      setDmBusy(false);
+    }
+  };
+
+  const handleShareProfile = async () => {
+    const url = `${window.location.origin}/?view=profile&id=${effectiveUid}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Tautan profil disalin!', 'success');
+    } catch {
+      showToast('Tautan profil siap dibagikan.', 'info');
+    }
+  };
+
+  const handleAvatarUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const settings = getCloudinarySettings(platformConfig);
+    if (!settings.configured) {
+      showToast('Cloudinary belum diatur di Panel Admin. Tempel link foto langsung.', 'info');
+      return;
+    }
+    setUploadingAvatar(true);
+    try {
+      const res = await uploadToCloudinary(file, 'image', settings);
+      setAvatarUrl(res.secureUrl);
+      showToast('Foto profil siap disimpan!', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal mengunggah foto.', 'error');
+    } finally {
+      setUploadingAvatar(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
+      const cleanUser = username.trim().replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 40);
       await updateProfileFields({
-        displayName: displayName.trim().slice(0, 80),
-        username: username.trim().replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 40),
+        displayName: (displayName.trim() || 'Member').slice(0, 80),
+        username: cleanUser.length >= 2 ? cleanUser : `${cleanUser || 'member'}dv`,
         bio: bio.trim().slice(0, 400),
+        avatarUrl: avatarUrl.trim().slice(0, 600),
       });
-      showToast('Profile saved.', 'success');
+      showToast('Profil berhasil diperbarui!', 'success');
+      setEditOpen(false);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Unable to save profile.', 'error');
+      showToast(err instanceof Error ? err.message : 'Gagal menyimpan profil.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
+  if (loadingProfile) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 md:px-6 pt-5 space-y-4">
+        <div className="h-[340px] rounded-[32px] bg-[#0F3D2E]/15 animate-pulse" />
+        <div className="grid grid-cols-2 gap-3.5">
+          <div className="h-44 rounded-[28px] bg-[#E6F4EC] animate-pulse" />
+          <div className="h-44 rounded-[28px] bg-[#E6F4EC] animate-pulse" />
+        </div>
+      </div>
+    );
+  }
+
+  if (profileNotFound || !viewedProfile) {
+    return (
+      <div className="max-w-md mx-auto px-4 pt-14 pb-12 text-center space-y-4">
+        <div className="bg-white rounded-[32px] border border-[#E2EFE7] p-8 shadow-sm space-y-4">
+          <p className="text-lg font-extrabold text-[#0E241C]">Profil Tidak Ditemukan</p>
+          <p className="text-sm text-[#5F776D]">Pengguna ini mungkin belum terdaftar atau tautan tidak valid.</p>
+          <div className="flex justify-center gap-2.5">
+            <button onClick={() => (onBack ? onBack() : onNavigate('home'))} className="rpg-btn-ghost px-5 py-2.5 text-xs cursor-pointer">
+              Kembali
+            </button>
+            <button onClick={() => onNavigate('discover')} className="rpg-btn-primary px-5 py-2.5 text-xs cursor-pointer">
+              Cari Pengguna
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const displayRoleLabel =
+    viewedProfile.role === 'admin'
+      ? 'Admin'
+      : viewedProfile.role === 'staff'
+      ? 'Staf Resmi'
+      : viewedProfile.role === 'artist'
+      ? artistCard?.kind === 'group'
+        ? 'Grup Resmi'
+        : 'Artis Resmi'
+      : viewedProfile.role === 'moderator'
+      ? 'Moderator'
+      : 'Anggota';
+
+  const activeVideosList =
+    activeTab === 'liked' ? likedShorts : activeTab === 'saved' ? savedShorts : shorts;
+
   return (
-    <div className="max-w-5xl mx-auto px-4 md:px-8 pt-8 pb-10 space-y-10 fx-enter">
-      <RpgPanel variant="gold" className="p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-        <div className="flex items-center gap-5">
-          <div className="p-1 rounded-full bg-gradient-to-br from-[#D8B66E] via-[#34705B] to-[#67E8B8] shadow-[0_0_24px_rgba(216,182,110,0.22)] shrink-0">
+    <div className="max-w-[920px] mx-auto px-3.5 sm:px-6 pt-4 md:pt-6 pb-10 space-y-4 fx-enter">
+      {/* Dark Forest Hero Profile Card (inspired by uploaded profile reference, styled in Draeverse identity) */}
+      <section className="relative overflow-hidden rounded-[32px] bg-gradient-to-b from-[#0C261D] via-[#0F3D2E] to-[#0B2219] text-white px-5 sm:px-8 pt-5 pb-7 shadow-[0_18px_46px_rgba(15,61,46,0.22)]">
+        {/* Soft ambient emerald highlight */}
+        <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[260px] rounded-full bg-[#22B976]/22 blur-3xl" />
+
+        {/* Top Bar inside Hero */}
+        <div className="relative z-10 flex items-center justify-between gap-3">
+          <button
+            onClick={() => (onBack ? onBack() : onNavigate('home'))}
+            aria-label="Kembali"
+            className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={() => onNavigate('discover')}
+            className="px-3.5 h-9 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md text-xs font-semibold text-white/90 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Search className="w-3.5 h-3.5" />
+            <span>Cari</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {isOwnProfile && isStaff && (
+              <button
+                onClick={() => onNavigate('admin')}
+                aria-label="Panel Admin"
+                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Shield className="w-4 h-4 text-[#7BE4B2]" />
+              </button>
+            )}
+            {isOwnProfile ? (
+              <button
+                onClick={() => {
+                  setEditTab('profile');
+                  setEditOpen(true);
+                }}
+                aria-label="Pengaturan profil"
+                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={() => void handleShareProfile()}
+                aria-label="Bagikan profil"
+                className="w-10 h-10 rounded-full bg-white/12 hover:bg-white/22 backdrop-blur-md flex items-center justify-center transition-colors cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Center Avatar flanked by Followers / Following */}
+        <div className="relative z-10 mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6 max-w-md mx-auto">
+          <div className="text-center">
+            <p className="text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight">
+              {formatCount(viewedProfile.followerCount || 0)}
+            </p>
+            <p className="text-[11px] sm:text-xs text-white/65 font-medium mt-0.5">pengikut</p>
+          </div>
+
+          <div className="p-1.5 rounded-full bg-gradient-to-br from-[#4CE39F]/80 via-white/80 to-[#22B976]/40 shadow-[0_10px_30px_rgba(0,0,0,0.3)]">
             <SafeImage
-              src={profile?.avatarUrl || user.photoURL}
-              alt={profile?.displayName || 'User'}
-              className="w-20 h-20 rounded-full object-cover border-2 border-[#050C0A]"
+              src={viewedProfile.avatarUrl}
+              alt={viewedProfile.displayName}
+              fallbackTitle={viewedProfile.displayName}
+              className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover bg-[#134635]"
             />
           </div>
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F2F7F5] truncate">
-              {profile?.displayName || user.displayName}
-            </h1>
-            <p className="text-xs text-[#98AFA7] mt-0.5">
-              @{profile?.username || 'member'} ·{' '}
-              <span className="capitalize text-[#D8B66E] font-display tracking-wider">{profile?.role || 'fan'}</span>
+
+          <div className="text-center">
+            <p className="text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight">
+              {formatCount(viewedProfile.followingCount || 0)}
             </p>
-            <div className="flex items-center gap-4 mt-2 text-xs text-[#67E8B8] font-mono tabular-nums">
-              <span>{formatCount(profile?.followerCount || 0)} followers</span>
-              <span>{formatCount(profile?.followingCount || 0)} following</span>
-            </div>
+            <p className="text-[11px] sm:text-xs text-white/65 font-medium mt-0.5">mengikuti</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {isStaff && (
-            <button
-              onClick={() => onNavigate('admin')}
-              className="rpg-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              Admin Console
-            </button>
+
+        {/* Identity & Tagline */}
+        <div className="relative z-10 text-center mt-4 space-y-1.5 max-w-lg mx-auto">
+          <div className="flex items-center justify-center gap-1.5">
+            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight truncate max-w-[280px] sm:max-w-md">
+              {viewedProfile.displayName}
+            </h1>
+            {isVerifiedBadge && (
+              <BadgeCheck className="w-5 h-5 text-[#4CE39F] shrink-0" />
+            )}
+          </div>
+
+          <p className="text-xs text-white/65 font-medium">
+            @{viewedProfile.username} <span aria-hidden="true">·</span> {displayRoleLabel}
+          </p>
+
+          <p className="text-xs sm:text-sm text-white/80 leading-relaxed pt-1 line-clamp-3">
+            {viewedProfile.bio || 'Anggota komunitas resmi DRAEVERSE.'}
+          </p>
+        </div>
+
+        {/* Dual Action Pills */}
+        <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 max-w-sm mx-auto">
+          {isOwnProfile ? (
+            <>
+              <button
+                onClick={() => {
+                  setEditTab('profile');
+                  setEditOpen(true);
+                }}
+                className="h-11 rounded-full bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-md transition-transform active:scale-[0.98] cursor-pointer"
+              >
+                Edit Profil
+              </button>
+              <button
+                onClick={() => void handleShareProfile()}
+                className="h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                Bagikan
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => void handleFollowToggle()}
+                disabled={followBusy}
+                className={`h-11 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                  isFollowing
+                    ? 'bg-white/14 hover:bg-white/22 border border-white/30 text-white'
+                    : 'bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] shadow-md'
+                }`}
+              >
+                {isFollowing ? <UserCheck className="w-4 h-4 text-[#4CE39F]" /> : <UserPlus className="w-4 h-4" />}
+                {isFollowing ? 'Mengikuti' : 'Ikuti'}
+              </button>
+              <button
+                onClick={() => void handleStartDm()}
+                disabled={dmBusy}
+                className="h-11 rounded-full bg-[#22B976] hover:bg-[#1FA86B] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_8px_22px_rgba(34,185,118,0.35)] transition-transform active:scale-[0.98] cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Pesan
+              </button>
+            </>
           )}
+        </div>
+      </section>
+
+      {/* Bento Highlight Row (inspired by right phone cards, tailored organically to Draeverse) */}
+      <section className="space-y-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Left Tile: Latest Post Highlight */}
+          <div className="rounded-[28px] bg-white border border-[#E2EFE7] p-5 shadow-[0_6px_22px_rgba(15,61,46,0.05)] flex flex-col justify-between gap-4 min-h-[176px]">
+            <div className="flex items-center gap-2.5">
+              <SafeImage
+                src={viewedProfile.avatarUrl}
+                alt={viewedProfile.displayName}
+                fallbackTitle={viewedProfile.displayName}
+                className="w-8 h-8 rounded-full object-cover shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#0E241C] truncate inline-flex items-center gap-1">
+                  {viewedProfile.displayName}
+                  {isVerifiedBadge && <BadgeCheck className="w-3.5 h-3.5 text-[#22B976]" />}
+                </p>
+                <p className="text-[11px] text-[#5F776D]">
+                  {featuredPost ? `Diskusi · ${featuredPost.topic}` : 'Sorotan Diskusi'}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-sm text-[#1E362C] leading-relaxed line-clamp-3 flex-1">
+              {featuredPost
+                ? featuredPost.content
+                : isOwnProfile
+                ? 'Bagikan pemikiran atau kabar pertamamu di halaman Diskusi agar muncul di profil publikmu.'
+                : `${viewedProfile.displayName} belum membagikan postingan diskusi.`}
+            </p>
+
+            <button
+              onClick={() => onNavigate('feed')}
+              className="self-start h-9 px-4 rounded-full bg-[#0F3D2E] hover:bg-[#175540] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <MessageSquareText className="w-3.5 h-3.5" />
+              {featuredPost ? 'Lihat Diskusi' : isOwnProfile ? 'Tulis Diskusi' : 'Buka Diskusi'}
+            </button>
+          </div>
+
+          {/* Right Tile: Featured Short Preview */}
           <button
-            onClick={() => void signOut()}
-            className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+            onClick={() => (featuredShort ? onNavigate('shorts', featuredShort.id) : onNavigate('shorts'))}
+            className="text-left relative rounded-[28px] overflow-hidden bg-[#0F3D2E] min-h-[176px] border border-[#DCECE3] shadow-[0_6px_22px_rgba(15,61,46,0.08)] group cursor-pointer"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
+            {featuredShort?.thumbnailUrl ? (
+              <img
+                src={featuredShort.thumbnailUrl}
+                alt={featuredShort.title}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover absolute inset-0 group-hover:scale-[1.03] transition-transform duration-300"
+              />
+            ) : (
+              <RpgArtCard
+                kind="short"
+                title={featuredShort ? featuredShort.title : 'Klip Shorts'}
+                subtitle={featuredShort ? featuredShort.category : 'Belum ada video'}
+                className="w-full h-full absolute inset-0"
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#091F17]/90 via-[#091F17]/30 to-transparent" />
+            <div className="relative z-10 h-full p-5 flex flex-col justify-between">
+              <span className="self-end px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-[11px] font-mono tabular-nums text-white inline-flex items-center gap-1">
+                <Play className="w-3 h-3 fill-current" />
+                {featuredShort ? formatDuration(featuredShort.durationSec || 0) : '0:00'}
+              </span>
+              <div>
+                <p className="text-[11px] font-semibold text-[#7BE4B2]">
+                  {featuredShort ? 'Short Terbaru' : 'Galeri Video'}
+                </p>
+                <p className="text-base font-extrabold text-white line-clamp-1 mt-0.5">
+                  {featuredShort
+                    ? featuredShort.title
+                    : isOwnProfile
+                    ? 'Unggah Short pertamamu'
+                    : 'Jelajahi Shorts DRAEVERSE'}
+                </p>
+              </div>
+            </div>
           </button>
         </div>
-      </RpgPanel>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        <RpgPanel className="p-6">
-          <form onSubmit={handleSaveProfile} className="space-y-4">
-            <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">Identity Profile</h2>
-            <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                Display Name
-              </label>
-              <input
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                maxLength={80}
-                className="rpg-input w-full px-3.5 py-2.5 text-sm"
-              />
+        {/* Wide Creator Summary Banner */}
+        <div className="rounded-[28px] bg-[#E6F4EC] border border-[#CFE6D8] px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[#1AA266]">Ringkasan Aktivitas</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#0E241C] tabular-nums">
+              <span><strong>{formatCount(shorts.length)}</strong> Shorts</span>
+              <span aria-hidden="true" className="text-[#9AB9A8]">·</span>
+              <span><strong>{formatCount(posts.length)}</strong> Diskusi</span>
+              <span aria-hidden="true" className="text-[#9AB9A8]">·</span>
+              <span><strong>{formatCount(totalLikes)}</strong> Suka</span>
             </div>
-            <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                Username
-              </label>
-              <input
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                maxLength={40}
-                className="rpg-input w-full px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                Bio
-              </label>
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                rows={3}
-                maxLength={400}
-                className="rpg-input w-full px-3.5 py-2.5 text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rpg-btn-primary px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
-            >
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-          </form>
-        </RpgPanel>
-
-        <RpgPanel className="p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Bell className="w-4 h-4 text-[#67E8B8]" />
-            <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">Live Alerts</h2>
           </div>
-          <p className="text-xs text-[#98AFA7]">Stored privately in your account settings.</p>
-          <div className="divide-y divide-[#34705B]/40">
-            {([
-              ['notifyLiveStart', 'Artist starts a live broadcast', 'Notify when featured artists go live'],
-              ['notifyFollowedLive', 'Followed artists go live', 'Priority alerts for artists you follow'],
-              ['notifyGuestInvite', 'Multi-guest invitations', 'Receive invites to join a host stage'],
-              ['notifyScheduledEvent', 'Upcoming scheduled events', 'Alerts as reminded live events approach'],
-            ] as const).map(([key, title, desc]) => {
-              const checked = privateInfo ? privateInfo[key] : true;
+
+          <div className="flex items-center gap-2 shrink-0">
+            {isOwnProfile ? (
+              <button
+                onClick={() => onNavigate('shorts')}
+                className="rpg-btn-primary h-10 px-5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                Unggah Short
+              </button>
+            ) : (
+              <button
+                onClick={() => void handleStartDm()}
+                disabled={dmBusy}
+                className="rpg-btn-primary h-10 px-5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Kirim Pesan
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* TikTok-Style Content Tabs */}
+      <section className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_6px_22px_rgba(15,61,46,0.05)] overflow-hidden">
+        <div
+          role="tablist"
+          aria-label="Konten profil"
+          className="flex border-b border-[#E7F2EC] overflow-x-auto no-scrollbar"
+        >
+          {(
+            [
+              { id: 'shorts', label: 'Shorts', icon: Grid3X3, show: true },
+              { id: 'posts', label: 'Diskusi', icon: MessageSquareText, show: true },
+              { id: 'liked', label: 'Disukai', icon: Heart, show: isOwnProfile },
+              { id: 'saved', label: 'Tersimpan', icon: Bookmark, show: isOwnProfile },
+            ] as const
+          )
+            .filter((t) => t.show)
+            .map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.id;
               return (
-                <label key={key} className="py-3.5 flex items-center justify-between gap-4 cursor-pointer">
-                  <div>
-                    <p className="text-sm font-medium text-[#F2F7F5]">{title}</p>
-                    <p className="text-xs text-[#98AFA7]">{desc}</p>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={(e) => void updateNotificationPrefs({ [key]: e.target.checked })}
-                    className="w-4 h-4 accent-[#67E8B8]"
-                  />
-                </label>
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex-1 min-w-[92px] h-13 px-3 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-bold whitespace-nowrap shrink-0 relative transition-colors cursor-pointer ${
+                    active ? 'text-[#0F3D2E]' : 'text-[#6F877D] hover:text-[#0E241C]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" strokeWidth={active ? 2.4 : 1.9} />
+                  <span>{tab.label}</span>
+                  {active && (
+                    <span className="absolute bottom-0 left-5 right-5 h-[3px] rounded-full bg-[#0F3D2E]" />
+                  )}
+                </button>
               );
             })}
-          </div>
-        </RpgPanel>
-      </div>
-
-      <RpgDivider label="My Shorts" />
-
-      <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="font-display text-2xl font-semibold text-[#F2F7F5] inline-flex items-center gap-2">
-            <Film className="w-5 h-5 text-[#67E8B8]" />
-            Uploaded Shorts <span className="font-mono text-base text-[#D8B66E] tabular-nums">({myShorts.length})</span>
-          </h2>
-          <button
-            onClick={() => onNavigate('shorts')}
-            className="text-xs font-display tracking-wider uppercase text-[#67E8B8] hover:text-[#D8B66E] cursor-pointer"
-          >
-            Upload or browse Shorts
-          </button>
         </div>
-        {myShorts.length === 0 ? (
-          <RpgPanel className="p-6 text-sm text-[#98AFA7] flex items-center gap-3">
-            <Bookmark className="w-4 h-4 text-[#D8B66E]" />
-            <span>You haven&apos;t uploaded any Shorts yet.</span>
-          </RpgPanel>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            {myShorts.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => onNavigate('shorts', s.id)}
-                className="text-left aspect-[9/16] relative rounded-xl overflow-hidden border border-[#34705B]/60 bg-[#071410] hover:border-[#D8B66E] transition-colors cursor-pointer"
-              >
-                {s.thumbnailUrl ? (
-                  <SafeImage src={s.thumbnailUrl} alt={s.title} className="w-full h-full object-cover" />
-                ) : (
-                  <RpgArtCard kind="short" title={s.title} subtitle={s.visibility} className="w-full h-full" />
-                )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#030806]/90 via-transparent to-transparent pointer-events-none" />
-                <div className="absolute bottom-3 left-3 right-3">
-                  <p className="text-xs font-semibold text-[#F2F7F5] line-clamp-2">{s.title}</p>
-                  <p className="text-[10px] text-[#D8B66E] capitalize mt-0.5">{s.visibility}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        )}
+
+        <div className="p-3 sm:p-5">
+          {loadingContent ? (
+            <div className="grid grid-cols-3 gap-2">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="aspect-[9/16] rounded-2xl bg-[#EEF6F1] animate-pulse" />
+              ))}
+            </div>
+          ) : activeTab === 'posts' ? (
+            posts.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <MessageSquareText className="w-8 h-8 mx-auto text-[#9AB9A8]" />
+                <p className="text-sm font-bold text-[#0E241C]">Belum ada diskusi</p>
+                <p className="text-xs text-[#5F776D]">
+                  {isOwnProfile
+                    ? 'Tulis postingan pertamamu di menu Diskusi.'
+                    : 'Pengguna ini belum membuat postingan diskusi.'}
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#EEF5F1]">
+                {posts.map((post) => (
+                  <button
+                    key={post.id}
+                    onClick={() => onNavigate('feed')}
+                    className="w-full text-left py-4 first:pt-1 last:pb-1 hover:bg-[#F7FCF9] px-2 -mx-2 rounded-2xl transition-colors cursor-pointer space-y-1.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-xs text-[#5F776D]">
+                      <span className="font-semibold text-[#1AA266]">{post.topic}</span>
+                      <span className="tabular-nums">
+                        {formatCount(post.likesCount)} suka · {formatCount(post.repliesCount)} balasan
+                      </span>
+                    </div>
+                    <p className="text-sm text-[#0E241C] leading-relaxed whitespace-pre-wrap break-words">
+                      {post.content}
+                    </p>
+                  </button>
+                ))}
+              </div>
+            )
+          ) : activeVideosList.length === 0 ? (
+            <div className="py-12 text-center space-y-3">
+              <Film className="w-8 h-8 mx-auto text-[#9AB9A8]" />
+              <div className="space-y-1">
+                <p className="text-sm font-bold text-[#0E241C]">
+                  {activeTab === 'liked'
+                    ? 'Belum ada Short yang disukai'
+                    : activeTab === 'saved'
+                    ? 'Belum ada Short tersimpan'
+                    : 'Belum ada Shorts'}
+                </p>
+                <p className="text-xs text-[#5F776D]">
+                  {activeTab === 'shorts' && isOwnProfile
+                    ? 'Unggah video vertikal pertamamu untuk tampil di grid ini.'
+                    : 'Video yang muncul di sini bisa langsung diputar.'}
+                </p>
+              </div>
+              {activeTab === 'shorts' && isOwnProfile && (
+                <button
+                  onClick={() => onNavigate('shorts')}
+                  className="rpg-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  Buka Shorts
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
+              {activeVideosList.map((video) => (
+                <button
+                  key={video.id}
+                  onClick={() => onNavigate('shorts', video.id)}
+                  className="text-left relative aspect-[9/16] rounded-xl sm:rounded-2xl overflow-hidden bg-[#0F3D2E] group cursor-pointer"
+                >
+                  {video.thumbnailUrl ? (
+                    <img
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                    />
+                  ) : (
+                    <RpgArtCard
+                      kind="short"
+                      title={video.title}
+                      subtitle={video.category}
+                      compact
+                      className="w-full h-full"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+                  <div className="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-1 text-white">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums drop-shadow">
+                      <Play className="w-3 h-3 fill-current" />
+                      {formatCount(video.viewsCount || video.likesCount || 0)}
+                    </span>
+                    {video.visibility !== 'public' && (
+                      <span className="text-[10px] text-[#7BE4B2] font-semibold capitalize">
+                        {video.visibility}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
+
+      {/* Edit Profile & Notification Settings Modal (Owner Only) */}
+      {editOpen && isOwnProfile && (
+        <div className="fixed inset-0 z-50 bg-[#0F3D2E]/45 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="w-full sm:max-w-lg bg-white rounded-t-[32px] sm:rounded-[32px] border border-[#DFEEE5] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="w-10 h-1.5 rounded-full bg-[#D1E3D8] mx-auto mt-3 sm:hidden" />
+
+            <div className="px-6 py-4 border-b border-[#EBF3EE] flex items-center justify-between gap-3">
+              <h2 className="text-lg font-extrabold text-[#0E241C]">Pengaturan Akun</h2>
+              <button
+                onClick={() => setEditOpen(false)}
+                className="w-9 h-9 rounded-full bg-[#F0F7F3] text-[#0F3D2E] flex items-center justify-center hover:bg-[#E2F0E8] cursor-pointer"
+                aria-label="Tutup"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-6 pt-3">
+              <div className="grid grid-cols-2 p-1 rounded-2xl bg-[#F0F7F3]">
+                <button
+                  onClick={() => setEditTab('profile')}
+                  className={`py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
+                    editTab === 'profile' ? 'bg-[#0F3D2E] text-white' : 'text-[#5F776D]'
+                  }`}
+                >
+                  Edit Profil
+                </button>
+                <button
+                  onClick={() => setEditTab('notifications')}
+                  className={`py-2 text-xs font-bold rounded-xl transition-colors cursor-pointer ${
+                    editTab === 'notifications' ? 'bg-[#0F3D2E] text-white' : 'text-[#5F776D]'
+                  }`}
+                >
+                  Notifikasi &amp; Akun
+                </button>
+              </div>
+            </div>
+
+            <div className="p-6 overflow-y-auto flex-1">
+              {editTab === 'profile' ? (
+                <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
+                  <div className="flex items-center gap-4">
+                    <div className="relative shrink-0">
+                      <SafeImage
+                        src={avatarUrl || myProfile?.avatarUrl || user?.photoURL}
+                        alt={displayName || 'Avatar'}
+                        fallbackTitle={displayName || 'U'}
+                        className="w-18 h-18 rounded-full object-cover ring-2 ring-[#E2EFE7]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploadingAvatar}
+                        aria-label="Unggah foto profil"
+                        className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-[#0F3D2E] text-white flex items-center justify-center shadow-md hover:bg-[#195742] cursor-pointer"
+                      >
+                        <Camera className="w-3.5 h-3.5" />
+                      </button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => void handleAvatarUpload(e)}
+                        className="hidden"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="text-xs font-bold text-[#0E241C]">Foto Profil</p>
+                      <input
+                        value={avatarUrl}
+                        onChange={(e) => setAvatarUrl(e.target.value)}
+                        placeholder="https://... atau klik ikon kamera"
+                        className="rpg-input w-full px-3 py-2 text-xs"
+                      />
+                      {uploadingAvatar && (
+                        <p className="text-[11px] font-semibold text-[#22B976]">Mengunggah foto...</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                      Nama Tampilan
+                    </label>
+                    <input
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      maxLength={80}
+                      required
+                      className="rpg-input w-full px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                      Username
+                    </label>
+                    <input
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      maxLength={40}
+                      required
+                      className="rpg-input w-full px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                      Bio
+                    </label>
+                    <textarea
+                      value={bio}
+                      onChange={(e) => setBio(e.target.value)}
+                      rows={3}
+                      maxLength={400}
+                      placeholder="Contoh: Vokalis | Penulis Lagu | Draevens Ent"
+                      className="rpg-input w-full px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditOpen(false)}
+                      className="rpg-btn-ghost px-5 py-2.5 text-xs cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={saving || uploadingAvatar}
+                      className="rpg-btn-primary px-6 py-2.5 text-xs cursor-pointer"
+                    >
+                      {saving ? 'Menyimpan...' : 'Simpan Profil'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div className="space-y-5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-2xl bg-[#E6F4EC] flex items-center justify-center">
+                      <Bell className="w-4 h-4 text-[#0F3D2E]" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[#0E241C]">Notifikasi</p>
+                      <p className="text-xs text-[#5F776D]">Pengaturan privat untuk akunmu.</p>
+                    </div>
+                  </div>
+
+                  <div className="divide-y divide-[#E7F2EC]">
+                    {(
+                      [
+                        ['notifyLiveStart', 'Artis memulai live', 'Saat artis unggulan mulai siaran'],
+                        ['notifyFollowedLive', 'Akun diikuti live', 'Prioritas dari akun yang kamu ikuti'],
+                        ['notifyGuestInvite', 'Undangan tamu live', 'Terima ajakan naik ke panggung'],
+                        ['notifyScheduledEvent', 'Jadwal live mendekat', 'Pengingat sebelum acara dimulai'],
+                      ] as const
+                    ).map(([key, title, desc]) => {
+                      const checked = privateInfo ? privateInfo[key] : true;
+                      return (
+                        <label
+                          key={key}
+                          className="py-3.5 flex items-center justify-between gap-4 cursor-pointer"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-[#0E241C]">{title}</p>
+                            <p className="text-xs text-[#5F776D]">{desc}</p>
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => void updateNotificationPrefs({ [key]: e.target.checked })}
+                            className="w-4 h-4 accent-[#0F3D2E]"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-3 border-t border-[#E7F2EC] flex items-center justify-between gap-3">
+                    {isStaff ? (
+                      <button
+                        onClick={() => {
+                          setEditOpen(false);
+                          onNavigate('admin');
+                        }}
+                        className="rpg-btn-ghost px-4 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Shield className="w-3.5 h-3.5 text-[#22B976]" />
+                        Panel Admin
+                      </button>
+                    ) : (
+                      <span />
+                    )}
+                    <button
+                      onClick={() => {
+                        setEditOpen(false);
+                        void signOut();
+                      }}
+                      className="px-4 py-2.5 rounded-full bg-[#FDEEEF] text-[#B42318] hover:bg-[#FADADC] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Keluar
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -178,18 +178,18 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
   const activePreview = mode === 'cloudinary' ? videoPreview : isValidHttpUrl(videoUrlInput) ? videoUrlInput.trim() : '';
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#020605]/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <RpgPanel variant="gold" className="w-full max-w-3xl overflow-hidden shadow-2xl my-auto">
-        <div className="px-6 py-4 border-b border-[#D8B66E]/35 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F2F7F5]">Unggah Video Shorts</h2>
-            <p className="text-xs text-[#98AFA7]">
+            <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">Unggah Video Shorts</h2>
+            <p className="text-xs text-[#5F776D]">
               {BRAND_INFO.parentCompany} · Gratis tanpa Firebase Storage · Maks {maxDuration} detik
             </p>
           </div>
           <button
             onClick={onClose}
-            className="p-2 rounded-lg text-[#98AFA7] hover:text-[#F2F7F5] hover:bg-[#10261E] cursor-pointer"
+            className="p-2 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
             aria-label="Tutup dialog"
           >
             <X className="w-5 h-5" />
@@ -197,21 +197,21 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
         </div>
 
         {/* Toggle Mode Gratis */}
-        <div className="px-6 pt-4 flex gap-2">
+        <div className="px-6 pt-4 flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => {
               setMode('url');
               setError('');
             }}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               mode === 'url'
-                ? 'bg-[#143328] text-[#67E8B8] border-[#67E8B8]/50'
-                : 'bg-[#081511] text-[#98AFA7] border-[#1F4437]/50 hover:text-[#F2F7F5]'
+                ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
+                : 'bg-[#F4FAF6] text-[#5F776D] border-[#DCECE3] hover:text-[#0E241C]'
             }`}
           >
             <Link2 className="w-3.5 h-3.5" />
-            Link URL Video (Gratis Langsung)
+            Link URL Video
           </button>
           <button
             type="button"
@@ -219,14 +219,14 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
               setMode('cloudinary');
               setError('');
             }}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
               mode === 'cloudinary'
-                ? 'bg-[#143328] text-[#67E8B8] border-[#67E8B8]/50'
-                : 'bg-[#081511] text-[#98AFA7] border-[#1F4437]/50 hover:text-[#F2F7F5]'
+                ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
+                : 'bg-[#F4FAF6] text-[#5F776D] border-[#DCECE3] hover:text-[#0E241C]'
             }`}
           >
             <Cloud className="w-3.5 h-3.5" />
-            Upload File (Cloudinary Gratis)
+            Upload File (Cloudinary)
           </button>
         </div>
 
@@ -234,7 +234,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
           {/* Kolom Preview */}
           <div className="md:col-span-5 space-y-3">
             {mode === 'cloudinary' ? (
-              <label className="block aspect-[9/16] max-h-[380px] mx-auto rounded-xl border border-dashed border-[#D8B66E]/70 bg-[#050D0A] overflow-hidden relative cursor-pointer hover:border-[#67E8B8] transition-colors">
+              <label className="block aspect-[9/16] max-h-[380px] mx-auto rounded-3xl border-2 border-dashed border-[#B7DFC9] bg-[#E6F4EC] overflow-hidden relative cursor-pointer hover:border-[#22B976] transition-colors">
                 {videoPreview ? (
                   <video
                     ref={videoProbeRef}
@@ -245,11 +245,11 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#98AFA7]">
-                    <div className="w-12 h-12 rounded-full border border-[#67E8B8]/50 bg-[#0C261D] flex items-center justify-center mb-3">
-                      <Upload className="w-5 h-5 text-[#67E8B8]" />
+                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#5F776D]">
+                    <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center mb-3">
+                      <Upload className="w-5 h-5 text-[#0F3D2E]" />
                     </div>
-                    <p className="text-xs font-semibold text-[#F2F7F5]">Pilih MP4 atau WebM</p>
+                    <p className="text-xs font-semibold text-[#0E241C]">Pilih MP4 atau WebM</p>
                     <p className="text-[11px] mt-1">
                       {cloudinary.configured
                         ? `Terhubung ke Cloudinary (${cloudinary.cloudName})`
@@ -265,7 +265,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                 />
               </label>
             ) : (
-              <div className="aspect-[9/16] max-h-[380px] mx-auto rounded-xl border border-[#34705B]/60 bg-[#050D0A] overflow-hidden flex items-center justify-center">
+              <div className="aspect-[9/16] max-h-[380px] mx-auto rounded-3xl border border-[#DCECE3] bg-[#E6F4EC] overflow-hidden flex items-center justify-center">
                 {activePreview ? (
                   <video
                     src={activePreview}
@@ -275,16 +275,16 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <div className="p-5 text-center text-xs text-[#98AFA7] space-y-2">
-                    <Video className="w-8 h-8 text-[#67E8B8]/60 mx-auto" />
-                    <p>Tempel link video langsung (`.mp4` / `.webm`) di sebelah kanan untuk melihat preview.</p>
+                  <div className="p-5 text-center text-xs text-[#5F776D] space-y-2">
+                    <Video className="w-8 h-8 text-[#0F3D2E]/45 mx-auto" />
+                    <p>Tempel link video langsung (.mp4 / .webm) di sebelah kanan untuk melihat preview.</p>
                   </div>
                 )}
               </div>
             )}
 
             {mode === 'cloudinary' && durationSec > 0 && (
-              <p className={`text-xs text-center font-mono tabular-nums ${durationSec > maxDuration ? 'text-[#FCA5A5]' : 'text-[#67E8B8]'}`}>
+              <p className={`text-xs text-center font-mono tabular-nums ${durationSec > maxDuration ? 'text-[#B91C1C]' : 'text-[#0F3D2E]'}`}>
                 Durasi: {durationSec}d / {maxDuration}d maks
               </p>
             )}
@@ -294,7 +294,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
           <div className="md:col-span-7 space-y-3.5">
             {mode === 'url' && (
               <div>
-                <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
                   Link URL Video (.mp4 / .webm)
                 </label>
                 <input
@@ -308,7 +308,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
             )}
 
             <div>
-              <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">Judul</label>
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Judul</label>
               <input
                 required
                 value={title}
@@ -319,7 +319,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">Caption</label>
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Caption</label>
               <textarea
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
@@ -331,7 +331,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">Kategori</label>
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Kategori</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as ShortCategory)}
@@ -343,7 +343,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">Visibilitas</label>
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Visibilitas</label>
                 <select
                   value={visibility}
                   onChange={(e) => setVisibility(e.target.value as 'public' | 'community' | 'private')}
@@ -356,7 +356,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
               </div>
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">
+              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
                 Hashtag (pisahkan dengan spasi atau koma)
               </label>
               <input
@@ -368,7 +368,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1 inline-flex items-center gap-1">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1 inline-flex items-center gap-1">
                   <Music className="w-3 h-3" /> Judul Audio
                 </label>
                 <input
@@ -380,7 +380,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-[#D8B66E] mb-1">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
                   Thumbnail (opsional)
                 </label>
                 {mode === 'cloudinary' ? (
@@ -388,7 +388,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
                     type="file"
                     accept="image/*"
                     onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-[#98AFA7] file:mr-2 file:py-1.5 file:px-3 file:rounded file:border file:border-[#67E8B8]/40 file:bg-[#0D2B20] file:text-[#67E8B8] file:font-medium cursor-pointer"
+                    className="w-full text-xs text-[#5F776D] file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-[#E6F4EC] file:text-[#0F3D2E] file:font-semibold cursor-pointer"
                   />
                 ) : (
                   <input
@@ -402,35 +402,35 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
             </div>
 
             {error && (
-              <p className="text-xs text-[#FCA5A5] bg-[#2C1012] border border-[#F87171]/50 rounded-lg p-3">
+              <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-2xl p-3">
                 {error}
               </p>
             )}
 
             {progress !== null && (
               <div className="space-y-1.5">
-                <div className="h-2 rounded-full bg-[#0A1F18] border border-[#34705B]/45 overflow-hidden">
+                <div className="h-2 rounded-full bg-[#E6F4EC] overflow-hidden">
                   <div
-                    className="h-full bg-gradient-to-r from-[#38C693] to-[#D8B66E] transition-all duration-200"
+                    className="h-full bg-gradient-to-r from-[#0F3D2E] to-[#22B976] transition-all duration-200"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="text-xs text-[#67E8B8] font-mono tabular-nums">Memproses {progress}%</p>
+                <p className="text-xs text-[#0F3D2E] font-mono tabular-nums">Memproses {progress}%</p>
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-3 pt-1">
+            <div className="flex items-center justify-end gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={onClose}
-                className="rpg-btn-ghost px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={progress !== null || (mode === 'cloudinary' && durationSec > maxDuration)}
-                className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold disabled:opacity-60 cursor-pointer"
+                className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-60 cursor-pointer"
               >
                 <Video className="w-4 h-4" />
                 {progress !== null ? 'Menyimpan...' : 'Publikasikan'}

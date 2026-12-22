@@ -161,17 +161,17 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-8 pb-10 space-y-8 fx-enter">
-      <RpgPanel className="p-6 md:p-8 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+    <div className="max-w-6xl mx-auto px-4 md:px-8 pt-6 pb-10 space-y-6 fx-enter">
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F3D2E] via-[#13533D] to-[#22B976] p-6 md:p-8 text-white shadow-[0_14px_34px_rgba(15,61,46,0.18)] flex flex-col lg:flex-row lg:items-end justify-between gap-5">
         <div>
-          <p className="text-[11px] font-display tracking-[0.22em] text-[#D8B66E] uppercase">
-            {BRAND_INFO.parentCompany} · Broadcast Chambers
+          <p className="text-xs font-semibold text-white/75">
+            {BRAND_INFO.parentCompany} · Siaran Live
           </p>
-          <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F2F7F5] mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold mt-1">
             DRAEVERSE Live
           </h1>
-          <p className="text-sm text-[#98AFA7] mt-1.5">
-            Interactive multi-guest broadcasts powered by LiveKit, real-time chat, and scheduled recitals.
+          <p className="text-sm text-white/80 mt-1 max-w-xl">
+            Siaran interaktif multi-tamu dengan LiveKit, obrolan langsung, dan jadwal acara resmi.
           </p>
         </div>
 
@@ -181,55 +181,55 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
               if (!user) void signIn();
               else setScheduleOpen(true);
             }}
-            className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-semibold cursor-pointer transition-colors"
           >
-            <Calendar className="w-4 h-4 text-[#D8B66E]" />
-            Schedule Live
+            <Calendar className="w-4 h-4" />
+            Jadwalkan Live
           </button>
           <button
             onClick={() => {
               if (!user) void signIn();
               else setStartOpen(true);
             }}
-            className="rpg-btn-gold inline-flex items-center gap-1.5 px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-white text-[#0F3D2E] hover:bg-[#F4FAF6] text-xs font-bold shadow-md cursor-pointer transition-colors"
           >
-            <Radio className="w-4 h-4" />
-            Start Live
+            <Radio className="w-4 h-4 text-[#22B976]" />
+            Mulai Live
           </button>
         </div>
-      </RpgPanel>
+      </div>
 
-      {/* Honest LiveKit infrastructure status */}
+      {/* LiveKit status notice */}
       {!lkStatus.configured && (
-        <RpgPanel variant="gold" className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-3xl bg-[#FFFBEB] border border-[#FDE68A] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="w-4 h-4 text-[#D8B66E] shrink-0 mt-0.5" />
-            <p className="text-xs sm:text-sm text-[#E4EDE9]">
-              LiveKit streaming server is not configured yet. Rooms still support live chat, invitations, and moderation, and audio/video connects automatically once LiveKit credentials are saved.
+            <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0 mt-0.5" />
+            <p className="text-xs sm:text-sm text-[#92400E]">
+              Server LiveKit belum dikonfigurasi. Ruang live tetap mendukung obrolan dan moderasi, dan kamera/audio akan otomatis aktif setelah kredensial LiveKit disimpan.
             </p>
           </div>
           {isAdmin && (
             <button
               onClick={() => onNavigate('admin')}
-              className="rpg-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-display tracking-wider uppercase shrink-0 cursor-pointer"
+              className="rpg-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs shrink-0 cursor-pointer"
             >
               <Shield className="w-3.5 h-3.5" />
-              Configure LiveKit
+              Atur LiveKit
             </button>
           )}
-        </RpgPanel>
+        </div>
       )}
 
       {/* Filter Bar */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
         {LIVE_FILTERS.map((item) => (
           <button
             key={item}
             onClick={() => setFilter(item)}
-            className={`px-4 py-2 rounded-lg text-xs font-display tracking-wider uppercase whitespace-nowrap cursor-pointer border transition-colors ${
+            className={`px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer border transition-colors ${
               filter === item
-                ? 'border-[#67E8B8]/70 bg-[#102B22] text-[#67E8B8]'
-                : 'border-[#34705B]/45 bg-[#06120E] text-[#98AFA7] hover:border-[#D8B66E]/60 hover:text-[#F2F7F5]'
+                ? 'border-[#0F3D2E] bg-[#0F3D2E] text-white shadow-sm'
+                : 'border-[#DCECE3] bg-white text-[#5F776D] hover:border-[#22B976] hover:text-[#0E241C]'
             }`}
           >
             {item}
@@ -239,55 +239,55 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
 
       {/* Active Broadcasts Grid */}
       {filtered.length === 0 ? (
-        <RpgPanel className="p-8 md:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          <div className="aspect-video rounded-xl overflow-hidden border border-[#34705B]/60">
-            <RpgArtCard kind="live" title="Stage Standing By" subtitle="Ready For Broadcast" className="w-full h-full" />
+        <RpgPanel className="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+          <div className="aspect-video rounded-3xl overflow-hidden bg-[#E6F4EC]">
+            <RpgArtCard kind="live" title="Panggung Siaga" subtitle="Siap Siaran" className="w-full h-full" />
           </div>
-          <div className="space-y-4">
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F2F7F5]">
-              No Ongoing Broadcasts in &ldquo;{filter}&rdquo;
+          <div className="space-y-3.5">
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0E241C]">
+              Belum Ada Siaran di &ldquo;{filter}&rdquo;
             </h2>
-            <p className="text-sm text-[#98AFA7] leading-relaxed">
-              Launch a solo or multi-guest broadcast (up to {lkStatus.maxLiveParticipants} participants on screen simultaneously) or set a reminder for an upcoming recital.
+            <p className="text-sm text-[#5F776D] leading-relaxed">
+              Mulai siaran solo atau multi-tamu (hingga {lkStatus.maxLiveParticipants} peserta di layar bersamaan) atau aktifkan pengingat untuk jadwal berikutnya.
             </p>
             <button
               onClick={() => {
                 if (!user) void signIn();
                 else setStartOpen(true);
               }}
-              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+              className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
             >
-              <Radio className="w-4 h-4" /> Start a Broadcast
+              <Radio className="w-4 h-4" /> Mulai Siaran Sekarang
             </button>
           </div>
         </RpgPanel>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filtered.map((s) => (
             <button
               key={s.id}
               onClick={() => setActiveStreamId(s.id)}
-              className="text-left group rpg-panel rounded-xl overflow-hidden hover:border-[#D8B66E] transition-colors cursor-pointer"
+              className="text-left group rpg-panel rounded-3xl overflow-hidden hover:border-[#22B976] transition-colors cursor-pointer"
             >
-              <div className="relative aspect-video bg-[#040A08] border-b border-[#34705B]/45 overflow-hidden">
+              <div className="relative aspect-video bg-[#E6F4EC] overflow-hidden">
                 {s.coverUrl ? (
                   <SafeImage src={s.coverUrl} alt={s.title} className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform" />
                 ) : (
                   <RpgArtCard kind="live" title={s.title} subtitle={s.hostName} className="w-full h-full" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-[#030806]/85 via-transparent to-transparent pointer-events-none" />
-                <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#B42318]/90 border border-[#F87171]/60 text-white text-[10px] font-display tracking-widest uppercase">
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B2A1F]/70 via-transparent to-transparent pointer-events-none" />
+                <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#DC2626] text-white text-[10px] font-bold tracking-wide uppercase shadow-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                   LIVE
                 </span>
-                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#030806]/75 border border-[#34705B]/60 text-xs text-[#F2F7F5] font-mono tabular-nums">
-                  <Users className="w-3.5 h-3.5 text-[#67E8B8]" />
+                <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur-sm text-xs text-white font-mono tabular-nums">
+                  <Users className="w-3.5 h-3.5 text-[#7BE4B2]" />
                   {formatCount(s.viewerCount)}
                 </span>
               </div>
               <div className="p-4">
-                <h3 className="font-display text-xl font-semibold text-[#F2F7F5] truncate">{s.title}</h3>
-                <p className="text-xs text-[#98AFA7] mt-1">
+                <h3 className="text-base font-bold text-[#0E241C] truncate">{s.title}</h3>
+                <p className="text-xs text-[#5F776D] mt-1">
                   {s.hostName} {s.communityName ? `· ${s.communityName}` : ''} · {s.hostKind}
                 </p>
               </div>
@@ -296,34 +296,34 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
         </div>
       )}
 
-      <RpgDivider label="Scheduled Recitals" />
+      <RpgDivider label="Jadwal Mendatang" />
 
       {/* Scheduled Live Events */}
-      <section className="space-y-5">
+      <section className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="font-display text-2xl sm:text-3xl font-semibold text-[#F2F7F5]">Scheduled Live Events</h2>
-            <p className="text-sm text-[#98AFA7] mt-1">Upcoming broadcasts with live countdown timers.</p>
+            <h2 className="text-xl sm:text-2xl font-bold text-[#0E241C]">Jadwal Siaran Live</h2>
+            <p className="text-sm text-[#5F776D] mt-0.5">Siaran mendatang lengkap dengan hitung mundur langsung.</p>
           </div>
           <button
             onClick={() => onNavigate('media')}
-            className="text-xs font-display tracking-wider uppercase text-[#67E8B8] hover:text-[#D8B66E] cursor-pointer"
+            className="text-xs font-semibold text-[#1AA266] hover:text-[#0F3D2E] cursor-pointer"
           >
-            Watch past replays
+            Tonton replay sebelumnya
           </button>
         </div>
 
         {scheduled.length === 0 ? (
-          <RpgPanel className="p-8 text-sm text-[#98AFA7] text-center">
-            No upcoming recitals scheduled yet.
+          <RpgPanel className="p-8 text-sm text-[#5F776D] text-center">
+            Belum ada jadwal siaran mendatang.
           </RpgPanel>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {scheduled.map((event) => {
               const reminded = remindedIds.has(event.id);
               return (
                 <RpgPanel key={event.id} className="overflow-hidden flex flex-col">
-                  <div className="aspect-video bg-[#040A08] border-b border-[#34705B]/45">
+                  <div className="aspect-video bg-[#E6F4EC]">
                     {event.coverUrl ? (
                       <SafeImage src={event.coverUrl} alt={event.title} className="w-full h-full object-cover" />
                     ) : (
@@ -332,28 +332,28 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
                   </div>
                   <div className="p-5 flex-1 flex flex-col justify-between gap-4">
                     <div>
-                      <div className="flex items-center gap-2 text-xs text-[#D8B66E] font-mono tabular-nums mb-1.5">
+                      <div className="flex items-center gap-1.5 text-xs text-[#1AA266] font-semibold font-mono tabular-nums mb-1.5">
                         <Calendar className="w-3.5 h-3.5 shrink-0" />
                         <CountdownText target={event.scheduledAt} />
                       </div>
-                      <h3 className="font-display text-xl font-semibold text-[#F2F7F5]">{event.title}</h3>
-                      <p className="text-xs text-[#67E8B8] mt-0.5">
+                      <h3 className="text-lg font-bold text-[#0E241C]">{event.title}</h3>
+                      <p className="text-xs text-[#0F3D2E] font-medium mt-0.5">
                         {event.hostName} · {event.communityName || BRAND_INFO.parentCompany}
                       </p>
-                      {event.description && <p className="text-sm text-[#98AFA7] mt-2 line-clamp-2">{event.description}</p>}
+                      {event.description && <p className="text-sm text-[#5F776D] mt-2 line-clamp-2">{event.description}</p>}
                     </div>
-                    <div className="flex items-center justify-between pt-3 border-t border-[#34705B]/40">
-                      <span className="text-xs text-[#98AFA7] font-mono tabular-nums">
-                        {formatCount(event.reminderCount)} reminded
+                    <div className="flex items-center justify-between pt-3 border-t border-[#E2EFE7]">
+                      <span className="text-xs text-[#5F776D] font-mono tabular-nums">
+                        {formatCount(event.reminderCount)} pengingat
                       </span>
                       <button
                         onClick={() => void handleToggleReminder(event)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-display tracking-wider uppercase cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs cursor-pointer ${
                           reminded ? 'rpg-btn-gold' : 'rpg-btn-primary'
                         }`}
                       >
                         {reminded ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-                        {reminded ? 'Reminded' : 'Remind Me'}
+                        {reminded ? 'Diingatkan' : 'Ingatkan'}
                       </button>
                     </div>
                   </div>

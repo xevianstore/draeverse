@@ -99,14 +99,14 @@ function MultiGuestGrid({
 
   if (participants.length === 0 && cameraTracks.length === 0) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#06130E] text-[#D8B66E] p-6 text-center">
-        <p className="font-display text-xl tracking-wide">Waiting for host camera stream…</p>
+      <div className="w-full h-full flex items-center justify-center bg-[#0B1D16] text-white/85 p-6 text-center">
+        <p className="text-base font-semibold">Menunggu kamera host terhubung…</p>
       </div>
     );
   }
 
   return (
-    <div className={`grid ${gridClass} gap-2 w-full h-full p-2 bg-[#040B09]`}>
+    <div className={`grid ${gridClass} gap-2 w-full h-full p-2 bg-[#0B1D16]`}>
       {cameraTracks.map((trackRef, idx) => {
         const isTrioLead = layoutMode === 'trio3' && idx === 0;
         const identity = trackRef.participant.identity;
@@ -114,28 +114,28 @@ function MultiGuestGrid({
         return (
           <div
             key={trackRef.participant.sid + (trackRef.source || '')}
-            className={`relative rounded-lg overflow-hidden bg-[#091A14] border border-[#34705B]/70 ${
+            className={`relative rounded-2xl overflow-hidden bg-[#102A20] border border-white/10 ${
               isTrioLead ? 'col-span-2 min-h-[200px]' : 'min-h-[150px]'
             }`}
           >
             {trackRef.publication?.track ? (
               <VideoTrack trackRef={trackRef} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-[#D8B66E]">
+              <div className="w-full h-full flex flex-col items-center justify-center text-white/75">
                 <CameraOff className="w-6 h-6 opacity-60 mb-2" />
-                <span className="text-xs font-display tracking-wider">{label}</span>
+                <span className="text-xs font-semibold">{label}</span>
               </div>
             )}
             <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
-              <span className="text-xs text-[#F2F7F5] bg-[#040B09]/80 border border-[#34705B]/50 px-2.5 py-1 rounded truncate max-w-[70%]">
+              <span className="text-xs text-white bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-full truncate max-w-[70%]">
                 {label}
               </span>
               {isHost && !trackRef.participant.isLocal && (
                 <button
                   onClick={() => onRemoveGuest(identity)}
-                  className="text-[11px] bg-[#B42318] border border-[#F87171]/60 text-white px-2.5 py-1 rounded cursor-pointer"
+                  className="text-[11px] bg-[#DC2626] text-white px-2.5 py-1 rounded-full font-semibold cursor-pointer"
                 >
-                  Remove
+                  Keluarkan
                 </button>
               )}
             </div>
@@ -172,25 +172,25 @@ function LocalMediaControls({
     <div className="flex items-center gap-2">
       <button
         onClick={() => void toggleMic()}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border backdrop-blur-md ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer backdrop-blur-md transition-colors ${
           micEnabled
-            ? 'bg-[#081913]/85 border-[#67E8B8]/60 text-[#67E8B8]'
-            : 'bg-[#2C1012]/90 border-[#F87171]/60 text-[#FCA5A5]'
+            ? 'bg-[#0F3D2E]/85 text-white border border-[#22B976]/60'
+            : 'bg-[#DC2626]/90 text-white border border-[#F87171]/60'
         }`}
       >
         {micEnabled ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
-        {micEnabled ? 'Mic On' : 'Muted'}
+        {micEnabled ? 'Mic Aktif' : 'Bisu'}
       </button>
       <button
         onClick={() => void toggleCam()}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer border backdrop-blur-md ${
+        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer backdrop-blur-md transition-colors ${
           camEnabled
-            ? 'bg-[#081913]/85 border-[#67E8B8]/60 text-[#67E8B8]'
-            : 'bg-[#2C1012]/90 border-[#F87171]/60 text-[#FCA5A5]'
+            ? 'bg-[#0F3D2E]/85 text-white border border-[#22B976]/60'
+            : 'bg-[#DC2626]/90 text-white border border-[#F87171]/60'
         }`}
       >
         {camEnabled ? <Camera className="w-3.5 h-3.5" /> : <CameraOff className="w-3.5 h-3.5" />}
-        {camEnabled ? 'Cam On' : 'Cam Off'}
+        {camEnabled ? 'Kamera Aktif' : 'Kamera Mati'}
       </button>
     </div>
   );
@@ -532,8 +532,8 @@ export function LiveRoomStage({
 
   if (!stream) {
     return (
-      <div className="max-w-5xl mx-auto px-4 pt-12 text-center text-sm text-[#98AFA7] font-display tracking-wider uppercase">
-        Loading live chamber…
+      <div className="max-w-5xl mx-auto px-4 pt-12 text-center text-sm text-[#5F776D] font-semibold">
+        Memuat ruang siaran live…
       </div>
     );
   }
@@ -542,34 +542,34 @@ export function LiveRoomStage({
   const isFollowingHost = followedUids.has(stream.hostUid);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 md:px-8 pt-4 pb-8 space-y-4 fx-enter">
+    <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4 pb-8 space-y-4 fx-enter">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-xs font-display tracking-wider uppercase text-[#67E8B8] hover:text-[#D8B66E] cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#E2EFE7] text-xs font-semibold text-[#0F3D2E] hover:bg-[#E6F4EC] shadow-sm cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Live
+          Kembali ke Live
         </button>
 
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex items-center gap-2.5 text-xs">
           {stream.status === 'live' ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#B42318]/90 border border-[#F87171]/60 text-white font-display tracking-widest uppercase text-[10px]">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DC2626] text-white font-bold tracking-wide uppercase text-[10px]">
               <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
               LIVE
             </span>
           ) : (
-            <span className="px-2.5 py-1 rounded bg-[#10241D] border border-[#34705B]/50 text-[#98AFA7] font-display tracking-wider uppercase text-[10px]">
-              Ended
+            <span className="px-3 py-1 rounded-full bg-[#E6F4EC] text-[#5F776D] font-semibold text-[10px] uppercase">
+              Selesai
             </span>
           )}
-          <span className="inline-flex items-center gap-1 text-[#F2F7F5] font-mono tabular-nums">
-            <Users className="w-3.5 h-3.5 text-[#67E8B8]" />
+          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#E2EFE7] text-[#0E241C] font-mono font-semibold tabular-nums">
+            <Users className="w-3.5 h-3.5 text-[#1AA266]" />
             {formatCount(Math.max(stream.viewerCount, participants.length))}
           </span>
-          <span className="text-[#D8B66E] font-mono tabular-nums">
-            {formatCount(stream.likesCount)} reactions
+          <span className="px-3 py-1 rounded-full bg-white border border-[#E2EFE7] text-[#0F3D2E] font-mono font-semibold tabular-nums">
+            {formatCount(stream.likesCount)} reaksi
           </span>
         </div>
       </div>
@@ -578,7 +578,7 @@ export function LiveRoomStage({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Video Stage Column */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          <RpgPanel variant="gold" className="relative aspect-video overflow-hidden bg-[#040B09]">
+          <div className="relative aspect-video rounded-3xl overflow-hidden bg-[#0B1D16] shadow-[0_14px_34px_rgba(15,61,46,0.16)] border border-[#DCECE3]">
             {/* Floating reaction burst layer */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden z-20">
               {floating.map((f) => (
@@ -595,73 +595,72 @@ export function LiveRoomStage({
             {stream.status === 'ended' ? (
               <div className="w-full h-full relative flex items-center justify-center">
                 {stream.coverUrl ? (
-                  <SafeImage src={stream.coverUrl} alt={stream.title} className="w-full h-full object-cover opacity-25" />
+                  <SafeImage src={stream.coverUrl} alt={stream.title} className="w-full h-full object-cover opacity-30" />
                 ) : (
                   <RpgArtCard kind="live" compact className="w-full h-full opacity-40" />
                 )}
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-[#F2F7F5] text-center p-6 bg-[#030806]/65">
-                  <h2 className="font-display text-3xl font-semibold">This Broadcast Has Ended</h2>
-                  <p className="text-sm text-[#D8B66E] mt-2 max-w-md">
-                    Published replays appear in the Media Vault once approved by staff.
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center p-6 bg-black/55">
+                  <h2 className="text-2xl font-bold">Siaran Ini Telah Berakhir</h2>
+                  <p className="text-sm text-white/80 mt-1.5 max-w-md">
+                    Replay yang dipublikasikan akan tampil di halaman Media setelah disetujui staf.
                   </p>
                   <button
                     onClick={() => onNavigate('media')}
-                    className="rpg-btn-primary mt-5 px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                    className="mt-5 px-5 py-2.5 rounded-full bg-white text-[#0F3D2E] text-xs font-bold cursor-pointer"
                   >
-                    Browse Replays
+                    Lihat Replay
                   </button>
                 </div>
               </div>
             ) : !liveKitConfigured ? (
-              /* Honest unconfigured LiveKit state — NEVER fakes a video stream */
               <div className="w-full h-full relative flex items-center justify-center">
                 {stream.coverUrl ? (
-                  <SafeImage src={stream.coverUrl} alt={stream.title} className="w-full h-full object-cover opacity-25" />
+                  <SafeImage src={stream.coverUrl} alt={stream.title} className="w-full h-full object-cover opacity-30" />
                 ) : (
                   <RpgArtCard kind="live" compact className="w-full h-full opacity-40" />
                 )}
-                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-[#030806]/65">
-                  <RpgPanel variant="gold" className="max-w-md p-6 space-y-3 bg-[#081712]/95">
-                    <div className="inline-flex items-center gap-2 text-[11px] font-display tracking-wider uppercase text-[#D8B66E]">
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4 sm:p-6 bg-black/55">
+                  <div className="max-w-md rounded-3xl bg-white p-6 space-y-3 shadow-xl">
+                    <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#B45309]">
                       <AlertTriangle className="w-4 h-4" />
-                      LiveKit Connection Required
+                      Koneksi LiveKit Diperlukan
                     </div>
-                    <h3 className="font-display text-2xl font-semibold text-[#F2F7F5]">Live Video Is Not Connected</h3>
-                    <p className="text-xs text-[#98AFA7] leading-relaxed">
-                      DRAEVERSE never simulates live video. Real-time chat, reactions, and guest invitations are active beside you, and audio/video connects once LiveKit credentials are configured.
+                    <h3 className="text-xl font-bold text-[#0E241C]">Video Live Belum Terhubung</h3>
+                    <p className="text-xs text-[#5F776D] leading-relaxed">
+                      Chat langsung, reaksi, dan undangan tamu sudah aktif di samping. Audio &amp; video otomatis aktif setelah kredensial LiveKit disimpan di Panel Admin.
                     </p>
                     {isAdmin && (
                       <button
                         onClick={() => onNavigate('admin')}
-                        className="rpg-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+                        className="rpg-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
                       >
                         <Shield className="w-3.5 h-3.5" />
-                        Configure LiveKit
+                        Atur LiveKit
                       </button>
                     )}
-                  </RpgPanel>
+                  </div>
                 </div>
               </div>
             ) : tokenError ? (
-              <div className="w-full h-full flex flex-col items-center justify-center text-[#F2F7F5] p-6 text-center space-y-2">
-                <AlertTriangle className="w-7 h-7 text-[#FCA5A5]" />
-                <p className="font-display text-2xl">Unable to Connect to LiveKit</p>
-                <p className="text-xs text-[#98AFA7] max-w-md">{tokenError}</p>
+              <div className="w-full h-full flex flex-col items-center justify-center text-white p-6 text-center space-y-2">
+                <AlertTriangle className="w-7 h-7 text-[#F87171]" />
+                <p className="text-xl font-bold">Gagal Terhubung ke LiveKit</p>
+                <p className="text-xs text-white/75 max-w-md">{tokenError}</p>
               </div>
             ) : !tokenState ? (
-              <div className="w-full h-full flex flex-col items-center justify-center text-[#D8B66E] p-6 text-center space-y-3">
+              <div className="w-full h-full flex flex-col items-center justify-center text-white p-6 text-center space-y-3">
                 {!user ? (
                   <>
-                    <p className="font-display text-2xl text-[#F2F7F5]">Sign In to Join Live Video</p>
+                    <p className="text-xl font-bold">Masuk untuk Menonton Live</p>
                     <button
                       onClick={() => void signIn()}
-                      className="rpg-btn-primary mt-1 px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                      className="px-5 py-2.5 rounded-full bg-white text-[#0F3D2E] text-xs font-bold cursor-pointer"
                     >
-                      Sign In with Google
+                      Masuk dengan Google
                     </button>
                   </>
                 ) : (
-                  <p className="text-sm font-display tracking-wider uppercase">Requesting secure LiveKit room token…</p>
+                  <p className="text-sm font-semibold text-white/85">Menyiapkan koneksi LiveKit…</p>
                 )}
               </div>
             ) : (
@@ -691,7 +690,7 @@ export function LiveRoomStage({
                 )}
               </LiveKitRoom>
             )}
-          </RpgPanel>
+          </div>
 
           {/* Stream Info & Host Multi-Guest Controls */}
           <RpgPanel className="p-5 space-y-4">
@@ -700,19 +699,19 @@ export function LiveRoomStage({
                 <SafeImage
                   src={stream.hostAvatar}
                   alt={stream.hostName}
-                  className="w-12 h-12 rounded-full object-cover border border-[#D8B66E] shrink-0"
+                  className="w-12 h-12 rounded-full object-cover ring-2 ring-[#E6F4EC] shrink-0"
                 />
                 <div className="min-w-0">
-                  <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#F2F7F5] leading-tight">
+                  <h1 className="text-xl sm:text-2xl font-bold text-[#0E241C] leading-tight">
                     {stream.title}
                   </h1>
-                  <p className="text-xs text-[#67E8B8] mt-1">
+                  <p className="text-xs text-[#1AA266] font-semibold mt-0.5">
                     {stream.hostName}
                     {stream.communityName ? ` · ${stream.communityName}` : ` · ${BRAND_INFO.parentCompany}`}
-                    {` · ${stageGuests.length}/${stream.maxParticipants} on stage`}
+                    {` · ${stageGuests.length}/${stream.maxParticipants} di layar`}
                   </p>
                   {stream.description && (
-                    <p className="text-sm text-[#98AFA7] mt-2 leading-relaxed">{stream.description}</p>
+                    <p className="text-sm text-[#5F776D] mt-2 leading-relaxed">{stream.description}</p>
                   )}
                 </div>
               </div>
@@ -724,27 +723,27 @@ export function LiveRoomStage({
                       if (!user) void signIn();
                       else void toggleFollow(stream.hostUid, stream.hostName);
                     }}
-                    className={`px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer ${
+                    className={`px-4 py-2 text-xs cursor-pointer ${
                       isFollowingHost ? 'rpg-btn-gold' : 'rpg-btn-primary'
                     }`}
                   >
-                    {isFollowingHost ? 'Following' : 'Follow'}
+                    {isFollowingHost ? 'Mengikuti' : 'Ikuti'}
                   </button>
                 )}
                 <button
                   onClick={() => {
                     navigator.clipboard.writeText(`${window.location.origin}?view=live&id=${stream.id}`).catch(() => {});
-                    showToast('Live link copied.', 'success');
+                    showToast('Link siaran disalin.', 'success');
                   }}
                   className="rpg-btn-ghost p-2 cursor-pointer"
-                  aria-label="Share live"
+                  aria-label="Bagikan live"
                 >
                   <Share2 className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => setReportTarget({ type: 'live', id: stream.id, label: stream.title })}
-                  className="rpg-btn-ghost p-2 hover:text-[#FCA5A5] cursor-pointer"
-                  aria-label="Report broadcast"
+                  className="rpg-btn-ghost p-2 hover:text-[#DC2626] cursor-pointer"
+                  aria-label="Laporkan siaran"
                 >
                   <Flag className="w-4 h-4" />
                 </button>
@@ -752,25 +751,25 @@ export function LiveRoomStage({
             </div>
 
             {isHost && stream.status !== 'ended' && (
-              <div className="pt-4 border-t border-[#34705B]/40 flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-4 border-t border-[#E2EFE7] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => void openInviteModal()}
-                    className="rpg-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+                    className="rpg-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
-                    Invite Guest
+                    Undang Tamu
                   </button>
-                  <div className="inline-flex items-center gap-1 p-1 rounded-lg border border-[#34705B]/60 bg-[#050D0A]">
-                    <LayoutGrid className="w-3.5 h-3.5 text-[#D8B66E] mx-1" />
+                  <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFF7F2]">
+                    <LayoutGrid className="w-3.5 h-3.5 text-[#0F3D2E] mx-1.5" />
                     {(['single', 'split2', 'trio3', 'grid4'] as LiveLayoutMode[]).map((mode) => (
                       <button
                         key={mode}
                         onClick={() => void updateDoc(doc(db, 'liveStreams', stream.id), { layoutMode: mode })}
-                        className={`px-2 py-1 rounded text-[11px] font-medium cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
                           stream.layoutMode === mode
-                            ? 'bg-[#103226] text-[#67E8B8] border border-[#67E8B8]/45'
-                            : 'text-[#98AFA7] border border-transparent hover:text-[#F2F7F5]'
+                            ? 'bg-[#0F3D2E] text-white'
+                            : 'text-[#5F776D] hover:text-[#0E241C]'
                         }`}
                       >
                         {mode === 'single' ? '1' : mode === 'split2' ? '2 Split' : mode === 'trio3' ? '3 Trio' : '4 Grid'}
@@ -780,37 +779,37 @@ export function LiveRoomStage({
                   <select
                     value={stream.slowModeSec}
                     onChange={(e) => void updateDoc(doc(db, 'liveStreams', stream.id), { slowModeSec: Number(e.target.value) })}
-                    className="rpg-input px-2.5 py-1.5 text-xs"
+                    className="rpg-input px-3 py-1.5 text-xs"
                     aria-label="Slow mode"
                   >
-                    <option value={0}>Slow Mode: Off</option>
-                    <option value={5}>Slow Mode: 5s</option>
-                    <option value={15}>Slow Mode: 15s</option>
-                    <option value={30}>Slow Mode: 30s</option>
-                    <option value={60}>Slow Mode: 60s</option>
+                    <option value={0}>Slow Mode: Mati</option>
+                    <option value={5}>Slow Mode: 5d</option>
+                    <option value={15}>Slow Mode: 15d</option>
+                    <option value={30}>Slow Mode: 30d</option>
+                    <option value={60}>Slow Mode: 60d</option>
                   </select>
                 </div>
 
                 <button
                   onClick={() => void handleEndBroadcast()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#912018] border border-[#F87171]/60 text-white text-xs font-display tracking-wider uppercase hover:bg-[#B42318] cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold cursor-pointer"
                 >
                   <PhoneOff className="w-3.5 h-3.5" />
-                  End Broadcast
+                  Akhiri Live
                 </button>
               </div>
             )}
 
             {/* Emoji Reaction & Gift Bar */}
             {stream.allowGifts && stream.status !== 'ended' && (
-              <div className="pt-3 border-t border-[#34705B]/40 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 overflow-x-auto">
+              <div className="pt-3 border-t border-[#E2EFE7] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
                   {LIVE_EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
                       onClick={() => void handleSendReaction(emoji)}
-                      className="w-9 h-9 rounded-full border border-[#34705B]/60 bg-[#071511] hover:border-[#D8B66E] hover:bg-[#102A21] text-base flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
-                      aria-label={`React ${emoji}`}
+                      className="w-9 h-9 rounded-full border border-[#E2EFE7] bg-[#F4FAF6] hover:border-[#22B976] hover:bg-[#E6F4EC] text-base flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
+                      aria-label={`Reaksi ${emoji}`}
                     >
                       {emoji}
                     </button>
@@ -818,10 +817,10 @@ export function LiveRoomStage({
                 </div>
                 <button
                   onClick={() => setGiftsOpen((g) => !g)}
-                  className="rpg-btn-gold inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+                  className="rpg-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
                 >
                   <Gift className="w-3.5 h-3.5" />
-                  Send Appreciation
+                  Kirim Apresiasi
                 </button>
               </div>
             )}
@@ -835,10 +834,10 @@ export function LiveRoomStage({
                       void handleSendReaction(gift.emoji, gift.label);
                       setGiftsOpen(false);
                     }}
-                    className="p-3 rounded-lg border border-[#34705B]/60 bg-[#06140F] hover:border-[#D8B66E] text-center cursor-pointer transition-colors"
+                    className="p-3 rounded-2xl border border-[#E2EFE7] bg-[#F4FAF6] hover:border-[#22B976] hover:bg-[#E6F4EC] text-center cursor-pointer transition-colors"
                   >
                     <span className="text-2xl block">{gift.emoji}</span>
-                    <span className="text-xs font-medium text-[#F2F7F5] block mt-1">{gift.label}</span>
+                    <span className="text-xs font-semibold text-[#0E241C] block mt-1">{gift.label}</span>
                   </button>
                 ))}
               </div>
@@ -847,60 +846,60 @@ export function LiveRoomStage({
         </div>
 
         {/* Real-Time Chat Column */}
-        <RpgPanel className="lg:col-span-4 flex flex-col h-[540px] lg:h-auto lg:min-h-[580px] overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-[#34705B]/45 flex items-center justify-between">
-            <h2 className="font-display text-xl font-semibold text-[#F2F7F5]">Live Chat</h2>
+        <RpgPanel className="lg:col-span-4 flex flex-col h-[520px] lg:h-auto lg:min-h-[560px] overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-[#E2EFE7] flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#0E241C]">Obrolan Langsung</h2>
             <button
               onClick={() => void handleSendReaction('💚')}
-              className="inline-flex items-center gap-1 text-xs font-display tracking-wider uppercase text-[#67E8B8] hover:text-[#D8B66E] cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#1AA266] hover:text-[#0F3D2E] cursor-pointer"
             >
-              <Heart className="w-3.5 h-3.5" /> Like
+              <Heart className="w-3.5 h-3.5" /> Suka
             </button>
           </div>
 
           {stream.pinnedMessageText && (
-            <div className="px-4 py-2.5 bg-[#241E11]/90 border-b border-[#D8B66E]/45 flex items-start gap-2 text-xs text-[#F5E7C4]">
-              <Pin className="w-3.5 h-3.5 text-[#D8B66E] shrink-0 mt-0.5" />
-              <span className="line-clamp-2 flex-1">{stream.pinnedMessageText}</span>
+            <div className="px-4 py-2.5 bg-[#E6F4EC] border-b border-[#CDE6D8] flex items-start gap-2 text-xs text-[#0F3D2E]">
+              <Pin className="w-3.5 h-3.5 text-[#1AA266] shrink-0 mt-0.5" />
+              <span className="line-clamp-2 flex-1 font-medium">{stream.pinnedMessageText}</span>
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+          <div className="flex-1 overflow-y-auto p-4 space-y-2.5 bg-[#FAFDFB]">
             {messages.length === 0 ? (
-              <p className="text-xs text-[#98AFA7] text-center py-8">
-                Welcome to the live chamber. Say hello!
+              <p className="text-xs text-[#5F776D] text-center py-8">
+                Selamat datang di ruang live. Sapa semua orang!
               </p>
             ) : (
               messages.map((msg) => (
                 <div
                   key={msg.id}
-                  className={`group text-sm leading-snug rounded-lg px-3 py-2 ${
+                  className={`group text-sm leading-snug rounded-2xl px-3 py-2 ${
                     msg.type === 'gift'
-                      ? 'bg-[#241E11]/85 border border-[#D8B66E]/45'
-                      : 'hover:bg-[#0D221B]'
+                      ? 'bg-[#E6F4EC] border border-[#BDE5CF]'
+                      : 'hover:bg-[#EFF7F2]'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="break-words min-w-0">
-                      <span className="font-semibold text-[#67E8B8] mr-1.5">
+                      <span className="font-bold text-[#0F3D2E] mr-1.5">
                         {msg.authorName}
                       </span>
-                      <span className="text-[#E4EDE9]">{msg.text}</span>
+                      <span className="text-[#2A4238]">{msg.text}</span>
                     </p>
                     <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
                       {isModerator && (
                         <>
                           <button
                             onClick={() => void handlePinMessage(msg)}
-                            className="p-1 text-[#D8B66E] hover:text-[#F2F7F5] cursor-pointer"
-                            title="Pin comment"
+                            className="p-1 text-[#1AA266] hover:text-[#0F3D2E] cursor-pointer"
+                            title="Sematkan pesan"
                           >
                             <Pin className="w-3 h-3" />
                           </button>
                           <button
                             onClick={() => void handleDeleteMessage(msg)}
-                            className="p-1 text-[#FCA5A5] cursor-pointer"
-                            title="Delete comment"
+                            className="p-1 text-[#DC2626] cursor-pointer"
+                            title="Hapus pesan"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
@@ -909,8 +908,8 @@ export function LiveRoomStage({
                       {user && msg.authorUid !== user.uid && (
                         <button
                           onClick={() => void handleBlockUser(msg.authorUid)}
-                          className="p-1 text-[#98AFA7] hover:text-[#FCA5A5] cursor-pointer"
-                          title="Block user"
+                          className="p-1 text-[#5F776D] hover:text-[#DC2626] cursor-pointer"
+                          title="Blokir pengguna"
                         >
                           <X className="w-3 h-3" />
                         </button>
@@ -922,7 +921,7 @@ export function LiveRoomStage({
             )}
           </div>
 
-          <form onSubmit={handleSendMessage} className="p-3 border-t border-[#34705B]/45 bg-[#040B09] flex items-center gap-2">
+          <form onSubmit={handleSendMessage} className="p-3 border-t border-[#E2EFE7] bg-white flex items-center gap-2">
             <input
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -930,12 +929,12 @@ export function LiveRoomStage({
               disabled={stream.status === 'ended' || (!stream.chatEnabled && !isModerator)}
               placeholder={
                 stream.status === 'ended'
-                  ? 'Broadcast ended'
+                  ? 'Siaran berakhir'
                   : cooldown > 0
-                  ? `Slow mode (${cooldown}s)...`
+                  ? `Slow mode (${cooldown}d)...`
                   : user
-                  ? 'Write a message...'
-                  : 'Sign in to chat'
+                  ? 'Tulis pesan...'
+                  : 'Masuk untuk chat'
               }
               className="rpg-input flex-1 px-3.5 py-2 text-sm disabled:opacity-60"
             />
@@ -943,7 +942,7 @@ export function LiveRoomStage({
               type="submit"
               disabled={stream.status === 'ended' || cooldown > 0}
               className="rpg-btn-primary w-10 h-10 flex items-center justify-center disabled:opacity-50 cursor-pointer"
-              aria-label="Send message"
+              aria-label="Kirim pesan"
             >
               <Send className="w-4 h-4" />
             </button>
@@ -953,23 +952,23 @@ export function LiveRoomStage({
 
       {/* Invite Guest Modal */}
       {inviteOpen && (
-        <div className="fixed inset-0 z-[75] bg-[#020605]/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <RpgPanel variant="gold" className="w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-display text-2xl font-semibold text-[#F2F7F5]">Invite Guest to Stage</h3>
+              <h3 className="text-lg font-bold text-[#0E241C]">Undang Tamu ke Panggung</h3>
               <button
                 onClick={() => setInviteOpen(false)}
-                className="p-1.5 rounded-lg text-[#98AFA7] hover:text-[#F2F7F5] hover:bg-[#10261E] cursor-pointer"
+                className="p-1.5 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-xs text-[#98AFA7]">
-              Select a member or artist to send a real-time split-screen invitation ({stageGuests.length}/{stream.maxParticipants} slots used).
+            <p className="text-xs text-[#5F776D]">
+              Pilih anggota atau artis untuk bergabung di layar ({stageGuests.length}/{stream.maxParticipants} slot terisi).
             </p>
-            <div className="max-h-72 overflow-y-auto divide-y divide-[#34705B]/40">
+            <div className="max-h-72 overflow-y-auto divide-y divide-[#E2EFE7]">
               {candidateUsers.length === 0 ? (
-                <p className="text-sm text-[#98AFA7] py-6 text-center">No other members registered yet.</p>
+                <p className="text-sm text-[#5F776D] py-6 text-center">Belum ada anggota lain yang terdaftar.</p>
               ) : (
                 candidateUsers.map((u) => (
                   <div key={u.uid} className="py-3 flex items-center justify-between gap-3">
@@ -977,18 +976,18 @@ export function LiveRoomStage({
                       <SafeImage
                         src={u.avatarUrl}
                         alt={u.displayName}
-                        className="w-9 h-9 rounded-full object-cover border border-[#D8B66E]/60 shrink-0"
+                        className="w-9 h-9 rounded-full object-cover border border-[#E2EFE7] shrink-0"
                       />
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#F2F7F5] truncate">{u.displayName}</p>
-                        <p className="text-xs text-[#98AFA7] capitalize">@{u.username} · {u.role}</p>
+                        <p className="text-sm font-semibold text-[#0E241C] truncate">{u.displayName}</p>
+                        <p className="text-xs text-[#5F776D] capitalize">@{u.username} · {u.role}</p>
                       </div>
                     </div>
                     <button
                       onClick={() => void handleSendInvite(u)}
-                      className="rpg-btn-primary px-3 py-1.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                      className="rpg-btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
                     >
-                      Invite
+                      Undang
                     </button>
                   </div>
                 ))
@@ -1000,39 +999,39 @@ export function LiveRoomStage({
 
       {/* Save Recording Modal after End Broadcast */}
       {saveReplayOpen && (
-        <div className="fixed inset-0 z-[75] bg-[#020605]/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <RpgPanel variant="gold" className="w-full max-w-md p-6">
             <form onSubmit={handleSaveRecording} className="space-y-4">
-              <h3 className="font-display text-2xl font-semibold text-[#F2F7F5]">Save Broadcast Recording</h3>
-              <p className="text-xs text-[#98AFA7]">
-                Save this broadcast replay record for your vault. Authorized staff can publish drafts for fans to watch.
+              <h3 className="text-lg font-bold text-[#0E241C]">Simpan Rekaman Siaran</h3>
+              <p className="text-xs text-[#5F776D]">
+                Simpan catatan replay ini ke galeri. Staf dapat mempublikasikannya agar bisa ditonton ulang.
               </p>
               <input
                 required
                 value={replayTitle}
                 onChange={(e) => setReplayTitle(e.target.value)}
-                placeholder="Replay title"
+                placeholder="Judul replay"
                 className="rpg-input w-full px-3.5 py-2.5 text-sm"
               />
               <input
                 value={replayUrl}
                 onChange={(e) => setReplayUrl(e.target.value)}
-                placeholder="Recording MP4/WebM URL (optional, from LiveKit Egress)"
-                className="rpg-input w-full px-3.5 py-2.5 text-sm"
+                placeholder="Link rekaman MP4/WebM (opsional)"
+                className="rpg-input w-full px-3.5 py-2.5 text-sm font-mono"
               />
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setSaveReplayOpen(false)}
-                  className="rpg-btn-ghost px-4 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+                  className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer"
                 >
-                  Skip
+                  Lewati
                 </button>
                 <button
                   type="submit"
-                  className="rpg-btn-primary px-5 py-2 text-xs font-display tracking-wider uppercase cursor-pointer"
+                  className="rpg-btn-primary px-5 py-2 text-xs cursor-pointer"
                 >
-                  Save Replay
+                  Simpan Replay
                 </button>
               </div>
             </form>

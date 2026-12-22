@@ -12,7 +12,7 @@ export function BrandCrest({
     <img
       src={DRAEVERSE_LOGO}
       alt="DRAEVERSE logo"
-      className={`${className} ${rounded} object-cover object-center shrink-0 ring-1 ring-[#67E8B8]/35`}
+      className={`${className} ${rounded} object-cover object-center shrink-0 ring-1 ring-[#0F3D2E]/10`}
     />
   );
 }
@@ -42,20 +42,19 @@ export function SafeImage({
   if (!src || failed || isLegacyAiPath) {
     return (
       <div
-        className={`relative overflow-hidden flex flex-col items-center justify-center bg-gradient-to-br from-[#103025] via-[#081913] to-[#040A08] text-[#67E8B8] border border-[#34705B]/45 ${className}`}
+        className={`relative overflow-hidden flex flex-col items-center justify-center bg-gradient-to-br from-[#E6F4EC] via-[#D6EFE2] to-[#C2E6D4] text-[#0F3D2E] border border-[#CDE6D8] ${className}`}
         role="img"
         aria-label={alt}
       >
-        <svg
-          className="pointer-events-none absolute inset-0 w-full h-full opacity-20"
-          viewBox="0 0 100 100"
-          preserveAspectRatio="xMidYMid slice"
+        <div
+          className="pointer-events-none absolute -top-6 -right-6 w-20 h-20 rounded-full bg-white/40"
           aria-hidden="true"
-        >
-          <polygon points="50,8 92,50 50,92 8,50" stroke="#D8B66E" strokeWidth="1" fill="none" />
-          <circle cx="50" cy="50" r="28" stroke="#67E8B8" strokeWidth="0.8" fill="none" />
-        </svg>
-        <span className="relative z-10 font-display text-sm sm:text-base font-bold tracking-wider text-[#F2F7F5]">
+        />
+        <div
+          className="pointer-events-none absolute -bottom-8 -left-6 w-24 h-24 rounded-full bg-[#22B976]/15"
+          aria-hidden="true"
+        />
+        <span className="relative z-10 text-sm sm:text-base font-bold tracking-tight text-[#0F3D2E]">
           {initials || 'D'}
         </span>
       </div>

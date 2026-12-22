@@ -37,6 +37,8 @@ export function AdminView() {
   const [savingCloud, setSavingCloud] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [lkFeedback, setLkFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [cloudFeedback, setCloudFeedback] = useState<{ ok: boolean; message: string } | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -79,10 +81,12 @@ export function AdminView() {
     return (
       <div className="max-w-lg mx-auto px-4 pt-20 fx-enter">
         <RpgPanel variant="gold" className="p-8 text-center space-y-3">
-          <Shield className="w-8 h-8 text-[#D8B66E] mx-auto" />
-          <h1 className="font-display text-3xl font-semibold text-[#F2F7F5]">Restricted Console</h1>
-          <p className="text-sm text-[#98AFA7]">
-            Only authorized {BRAND_INFO.parentCompany} staff and administrators may access this page.
+          <div className="w-12 h-12 rounded-2xl bg-[#E6F4EC] flex items-center justify-center mx-auto">
+            <Shield className="w-6 h-6 text-[#0F3D2E]" />
+          </div>
+          <h1 className="text-2xl font-bold text-[#0E241C]">Akses Terbatas</h1>
+          <p className="text-sm text-[#5F776D]">
+            Hanya staf dan admin resmi {BRAND_INFO.parentCompany} yang dapat mengakses halaman ini.
           </p>
         </RpgPanel>
       </div>
@@ -93,29 +97,51 @@ export function AdminView() {
     e.preventDefault();
     if (!isAdmin) return;
     setSaving(true);
+    setLkFeedback(null);
+    const trimmedUrl = lkUrl.replace(/\s+/g, '');
+    const cleanKey = lkKey.replace(/\s+/g, '');
+    const cleanSecret = lkSecret.replace(/\s+/g, '');
+    if (trimmedUrl && !/^wss?:\/\/.+/i.test(trimmedUrl)) {
+      setLkFeedback({
+        ok: false,
+        message: 'LiveKit WebSocket URL wajib diawali wss:// (contoh: wss://draeverse-xxxx.livekit.cloud), bukan https://.',
+      });
+      setSaving(false);
+      return;
+    }
     try {
       await saveAdminLiveKitConfig({
-        url: lkUrl.trim(),
-        ...(lkKey.trim() ? { apiKey: lkKey.trim() } : {}),
-        ...(lkSecret.trim() ? { apiSecret: lkSecret.trim() } : {}),
+        url: trimmedUrl,
+        ...(cleanKey ? { apiKey: cleanKey } : {}),
+        ...(cleanSecret ? { apiSecret: cleanSecret } : {}),
         maxLiveParticipants: maxGuests,
         maxShortDurationSec: maxShortSec,
       });
-      await setDoc(doc(db, 'platformConfig', 'public'), {
-        maxShortDurationSec: maxShortSec,
-        maxLiveParticipants: maxGuests,
-        liveKitUrl: lkUrl.trim(),
-        cloudinaryCloudName: cloudName.trim(),
-        cloudinaryUploadPreset: uploadPreset.trim(),
-        isPublic: true,
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(
+        doc(db, 'platformConfig', 'public'),
+        {
+          maxShortDurationSec: maxShortSec,
+          maxLiveParticipants: maxGuests,
+          liveKitUrl: trimmedUrl,
+          cloudinaryCloudName: cloudName.trim() || platformConfig.cloudinaryCloudName || '',
+          cloudinaryUploadPreset: uploadPreset.trim() || platformConfig.cloudinaryUploadPreset || '',
+          isPublic: true,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
       setLkKey('');
       setLkSecret('');
-      showToast('LiveKit & platform settings saved.', 'success');
+      setLkFeedback({
+        ok: true,
+        message: 'Tersimpan! Kolom API Key & API Secret sengaja dikosongkan demi keamanan. Klik "Test Connection" untuk mengecek koneksi.',
+      });
+      showToast('LiveKit berhasil disimpan!', 'success');
       await loadAdminData();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save configuration.', 'error');
+      const msg = err instanceof Error ? err.message : 'Gagal menyimpan konfigurasi LiveKit.';
+      setLkFeedback({ ok: false, message: msg });
+      showToast(msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -125,18 +151,31 @@ export function AdminView() {
     e.preventDefault();
     if (!isAdmin) return;
     setSavingCloud(true);
+    setCloudFeedback(null);
     try {
-      await setDoc(doc(db, 'platformConfig', 'public'), {
-        maxShortDurationSec: maxShortSec,
-        maxLiveParticipants: maxGuests,
-        liveKitUrl: lkUrl.trim() || platformConfig.liveKitUrl || '',
-        cloudinaryCloudName: cloudName.trim(),
-        cloudinaryUploadPreset: uploadPreset.trim(),
-        isPublic: true,
-        updatedAt: serverTimestamp(),
+      await setDoc(
+        doc(db, 'platformConfig', 'public'),
+        {
+          maxShortDurationSec: maxShortSec,
+          maxLiveParticipants: maxGuests,
+          liveKitUrl: lkUrl.trim() || platformConfig.liveKitUrl || '',
+          cloudinaryCloudName: cloudName.trim(),
+          cloudinaryUploadPreset: uploadPreset.trim(),
+          isPublic: true,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setCloudFeedback({
+        ok: true,
+        message: 'Tersimpan ke database! Sekarang tab Upload File (Cloudinary Gratis) sudah aktif di form Shorts & Live.',
       });
       showToast('Pengaturan Cloudinary gratis berhasil disimpan!', 'success');
     } catch (err) {
+      setCloudFeedback({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Gagal menyimpan pengaturan Cloudinary.',
+      });
       handleFirestoreError(err, OperationType.WRITE, 'platformConfig/public');
     } finally {
       setSavingCloud(false);
@@ -193,42 +232,44 @@ export function AdminView() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 md:px-8 pt-8 pb-10 space-y-8 fx-enter">
-      <RpgPanel className="p-6 md:p-8">
-        <p className="text-[11px] font-display tracking-[0.22em] text-[#D8B66E] uppercase">
-          {BRAND_INFO.parentCompany} · Citadel Command
+    <div className="max-w-5xl mx-auto px-4 md:px-8 pt-6 pb-10 space-y-6 fx-enter">
+      <div className="rounded-3xl bg-gradient-to-br from-[#0F3D2E] via-[#13533D] to-[#22B976] p-6 md:p-8 text-white shadow-[0_14px_34px_rgba(15,61,46,0.18)]">
+        <p className="text-xs font-semibold text-white/75">
+          {BRAND_INFO.parentCompany} · Panel Pengelola
         </p>
-        <h1 className="font-display text-3xl sm:text-4xl font-semibold text-[#F2F7F5] mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold mt-1">
           Admin &amp; Streaming Console
         </h1>
-        <p className="text-sm text-[#98AFA7] mt-1.5">
-          Configure LiveKit credentials securely on the server, adjust Shorts/Live limits, manage roles, and moderate reports.
+        <p className="text-sm text-white/80 mt-1.5 max-w-2xl">
+          Atur kredensial LiveKit, Cloudinary gratis, batas Shorts/Live, peran anggota, dan moderasi laporan.
         </p>
-      </RpgPanel>
+      </div>
 
       {/* LiveKit & Platform Limits */}
       {isAdmin && (
-        <RpgPanel variant="gold" className="p-6 md:p-8">
+        <RpgPanel variant="gold" className="p-6 md:p-7">
           <form onSubmit={handleSaveConfig} className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
-                <Radio className="w-5 h-5 text-[#67E8B8]" />
-                <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">LiveKit Infrastructure</h2>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#E6F4EC] flex items-center justify-center shrink-0">
+                  <Radio className="w-5 h-5 text-[#0F3D2E]" />
+                </div>
+                <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">Infrastruktur LiveKit</h2>
               </div>
               <span
-                className={`text-[11px] font-display tracking-wider uppercase px-3 py-1 rounded border ${
+                className={`text-xs font-semibold px-3 py-1 rounded-full border ${
                   lkConfig?.configured
-                    ? 'bg-[#0F3124] border-[#67E8B8]/60 text-[#67E8B8]'
-                    : 'bg-[#2A2213] border-[#D8B66E]/60 text-[#D8B66E]'
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                    : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
                 }`}
               >
-                {lkConfig?.configured ? `Configured (${lkConfig.source})` : 'Not Configured'}
+                {lkConfig?.configured ? `Aktif (${lkConfig.source})` : 'Belum Diatur'}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
                   LiveKit WebSocket URL
                 </label>
                 <input
@@ -239,33 +280,33 @@ export function AdminView() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                  API Key {lkConfig?.apiKeyPreview ? `(saved: ${lkConfig.apiKeyPreview})` : ''}
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                  API Key {lkConfig?.apiKeyPreview ? `(tersimpan: ${lkConfig.apiKeyPreview})` : ''}
                 </label>
                 <input
                   value={lkKey}
                   onChange={(e) => setLkKey(e.target.value)}
-                  placeholder="Leave blank to keep existing"
+                  placeholder="Kosongkan untuk mempertahankan yang lama"
                   autoComplete="off"
                   className="rpg-input w-full px-3.5 py-2.5 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                  API Secret {lkConfig?.hasSecret ? '(stored server-side)' : ''}
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                  API Secret {lkConfig?.hasSecret ? '(tersimpan di server)' : ''}
                 </label>
                 <input
                   type="password"
                   value={lkSecret}
                   onChange={(e) => setLkSecret(e.target.value)}
-                  placeholder="Leave blank to keep existing"
+                  placeholder="Kosongkan untuk mempertahankan yang lama"
                   autoComplete="new-password"
                   className="rpg-input w-full px-3.5 py-2.5 text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                  Max Short Duration (seconds)
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                  Maks Durasi Short (detik)
                 </label>
                 <input
                   type="number"
@@ -277,8 +318,8 @@ export function AdminView() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
-                  Max On-Screen Live Participants
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
+                  Maks Peserta Live di Layar
                 </label>
                 <input
                   type="number"
@@ -291,12 +332,31 @@ export function AdminView() {
               </div>
             </div>
 
+            {lkConfig?.configured && !lkFeedback && (
+              <div className="text-xs rounded-2xl p-3.5 border bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]">
+                LiveKit aktif ({lkConfig.source}). API Key tersimpan: <span className="font-mono font-semibold">{lkConfig.apiKeyPreview}</span>. Kolom API Key &amp; Secret dikosongkan demi keamanan — isi ulang hanya jika ingin menggantinya.
+              </div>
+            )}
+
+            {lkFeedback && (
+              <div
+                className={`text-xs rounded-2xl p-3.5 border flex items-center gap-2 ${
+                  lkFeedback.ok
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                    : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{lkFeedback.message}</span>
+              </div>
+            )}
+
             {testResult && (
               <div
-                className={`text-xs rounded-lg p-3 border flex items-center gap-2 ${
+                className={`text-xs rounded-2xl p-3.5 border flex items-center gap-2 ${
                   testResult.ok
-                    ? 'bg-[#0C261D] border-[#67E8B8]/50 text-[#67E8B8]'
-                    : 'bg-[#2C1012] border-[#F87171]/50 text-[#FCA5A5]'
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                    : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
                 }`}
               >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -308,15 +368,15 @@ export function AdminView() {
               <button
                 type="submit"
                 disabled={saving}
-                className="rpg-btn-primary px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                className="rpg-btn-primary px-5 py-2.5 text-xs cursor-pointer"
               >
-                {saving ? 'Saving...' : 'Save Configuration'}
+                {saving ? 'Menyimpan...' : 'Simpan Konfigurasi'}
               </button>
               <button
                 type="button"
                 disabled={testing}
                 onClick={() => void handleTestLiveKit()}
-                className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                className="rpg-btn-ghost inline-flex items-center gap-1.5 px-4 py-2.5 text-xs cursor-pointer"
               >
                 <RefreshCw className={`w-4 h-4 ${testing ? 'animate-spin' : ''}`} />
                 Test Connection
@@ -326,27 +386,29 @@ export function AdminView() {
         </RpgPanel>
       )}
 
-      {/* Penyimpanan Media Gratis (Cloudinary — Tanpa Kartu Kredit / Firebase Storage) */}
+      {/* Penyimpanan Media Gratis (Cloudinary) */}
       {isAdmin && (
-        <RpgPanel className="p-6 md:p-8">
+        <RpgPanel className="p-6 md:p-7">
           <form onSubmit={handleSaveCloudinary} className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2.5">
-                <Cloud className="w-5 h-5 text-[#67E8B8]" />
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-[#E6F4EC] flex items-center justify-center shrink-0">
+                  <Cloud className="w-5 h-5 text-[#0F3D2E]" />
+                </div>
                 <div>
-                  <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#F2F7F5]">
+                  <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">
                     Penyimpanan Media Gratis (Cloudinary)
                   </h2>
-                  <p className="text-xs text-[#98AFA7] mt-0.5">
-                    Alternatif gratis pengganti Firebase Storage. Tanpa kartu kredit &amp; langsung jalan di Netlify.
+                  <p className="text-xs text-[#5F776D] mt-0.5">
+                    Alternatif gratis pengganti Firebase Storage. Tanpa kartu kredit.
                   </p>
                 </div>
               </div>
               <span
-                className={`text-[11px] font-display tracking-wider uppercase px-3 py-1 rounded border ${
+                className={`text-xs font-semibold px-3 py-1 rounded-full border ${
                   cloudName.trim() && uploadPreset.trim()
-                    ? 'bg-[#0F3124] border-[#67E8B8]/60 text-[#67E8B8]'
-                    : 'bg-[#2A2213] border-[#D8B66E]/60 text-[#D8B66E]'
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                    : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
                 }`}
               >
                 {cloudName.trim() && uploadPreset.trim() ? 'Aktif' : 'Belum Diatur'}
@@ -355,7 +417,7 @@ export function AdminView() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
                   Cloud Name
                 </label>
                 <input
@@ -366,7 +428,7 @@ export function AdminView() {
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-display tracking-wider uppercase text-[#D8B66E] mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1.5">
                   Upload Preset (Wajib Unsigned)
                 </label>
                 <input
@@ -378,14 +440,27 @@ export function AdminView() {
               </div>
             </div>
 
+            {cloudFeedback && (
+              <div
+                className={`text-xs rounded-2xl p-3.5 border flex items-center gap-2 ${
+                  cloudFeedback.ok
+                    ? 'bg-[#ECFDF5] border-[#A7F3D0] text-[#047857]'
+                    : 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]'
+                }`}
+              >
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{cloudFeedback.message}</span>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-[#98AFA7]">
-                Daftar gratis di <span className="text-[#67E8B8] font-mono">cloudinary.com</span> → Settings → Upload → Add upload preset → Signing Mode: <strong>Unsigned</strong>.
+              <p className="text-xs text-[#5F776D]">
+                Daftar gratis di <span className="text-[#0F3D2E] font-mono font-semibold">cloudinary.com</span> → Settings → Upload → Add upload preset → Signing Mode: <strong>Unsigned</strong>.
               </p>
               <button
                 type="submit"
                 disabled={savingCloud}
-                className="rpg-btn-primary px-5 py-2.5 text-xs font-semibold cursor-pointer"
+                className="rpg-btn-primary px-5 py-2.5 text-xs cursor-pointer"
               >
                 {savingCloud ? 'Menyimpan...' : 'Simpan Cloudinary'}
               </button>
@@ -396,24 +471,24 @@ export function AdminView() {
 
       {/* Recordings Publish Queue */}
       <RpgPanel className="p-6 space-y-4">
-        <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">
-          Live Recording Queue <span className="font-mono text-base text-[#D8B66E] tabular-nums">({recordings.length})</span>
+        <h2 className="text-lg font-bold text-[#0E241C]">
+          Antrean Rekaman Live <span className="font-mono text-sm text-[#1AA266] tabular-nums">({recordings.length})</span>
         </h2>
         {recordings.length === 0 ? (
-          <p className="text-sm text-[#98AFA7]">No saved broadcast recordings yet.</p>
+          <p className="text-sm text-[#5F776D]">Belum ada rekaman siaran yang tersimpan.</p>
         ) : (
-          <div className="divide-y divide-[#34705B]/40">
+          <div className="divide-y divide-[#E2EFE7]">
             {recordings.map((r) => (
               <div key={r.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-[#F2F7F5]">{r.title}</p>
-                  <p className="text-xs text-[#98AFA7] capitalize">Host: {r.hostName} · Status: {r.status}</p>
+                  <p className="text-sm font-semibold text-[#0E241C]">{r.title}</p>
+                  <p className="text-xs text-[#5F776D] capitalize">Host: {r.hostName} · Status: {r.status}</p>
                 </div>
                 <button
                   onClick={() => void handlePublishRecording(r)}
-                  className="rpg-btn-primary px-3.5 py-1.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                  className="rpg-btn-primary px-4 py-1.5 text-xs cursor-pointer"
                 >
-                  {r.status === 'published' ? 'Unpublish' : 'Publish Replay'}
+                  {r.status === 'published' ? 'Batalkan Publikasi' : 'Publikasikan Replay'}
                 </button>
               </div>
             ))}
@@ -423,33 +498,33 @@ export function AdminView() {
 
       {/* Moderation Reports */}
       <RpgPanel className="p-6 space-y-4">
-        <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">
-          Moderation Reports <span className="font-mono text-base text-[#D8B66E] tabular-nums">({reports.length})</span>
+        <h2 className="text-lg font-bold text-[#0E241C]">
+          Laporan Moderasi <span className="font-mono text-sm text-[#1AA266] tabular-nums">({reports.length})</span>
         </h2>
         {reports.length === 0 ? (
-          <p className="text-sm text-[#98AFA7]">All clear — no reports awaiting review.</p>
+          <p className="text-sm text-[#5F776D]">Semua aman — belum ada laporan yang menunggu tinjauan.</p>
         ) : (
-          <div className="divide-y divide-[#34705B]/40">
+          <div className="divide-y divide-[#E2EFE7]">
             {reports.map((rep) => (
               <div key={rep.id} className="py-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-medium text-[#F2F7F5] capitalize">
-                    {rep.targetType} · <span className="text-[#D8B66E]">{rep.status}</span>
+                  <p className="text-sm font-semibold text-[#0E241C] capitalize">
+                    {rep.targetType} · <span className="text-[#1AA266]">{rep.status}</span>
                   </p>
-                  <p className="text-xs text-[#98AFA7] mt-0.5">{rep.reason}</p>
+                  <p className="text-xs text-[#5F776D] mt-0.5">{rep.reason}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     onClick={() => void handleResolveReport(rep, 'reviewed')}
-                    className="rpg-btn-ghost px-3 py-1.5 text-xs font-medium cursor-pointer"
+                    className="rpg-btn-ghost px-3.5 py-1.5 text-xs cursor-pointer"
                   >
-                    Mark Reviewed
+                    Ditinjau
                   </button>
                   <button
                     onClick={() => void handleResolveReport(rep, 'resolved')}
-                    className="rpg-btn-primary px-3 py-1.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                    className="rpg-btn-primary px-3.5 py-1.5 text-xs cursor-pointer"
                   >
-                    Resolve
+                    Selesai
                   </button>
                 </div>
               </div>
@@ -461,18 +536,20 @@ export function AdminView() {
       {/* User Roles */}
       {isAdmin && (
         <RpgPanel className="p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#67E8B8]" />
-            <h2 className="font-display text-2xl font-semibold text-[#F2F7F5]">
-              Member Roles <span className="font-mono text-base text-[#D8B66E] tabular-nums">({users.length})</span>
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-[#E6F4EC] flex items-center justify-center">
+              <Users className="w-4 h-4 text-[#0F3D2E]" />
+            </div>
+            <h2 className="text-lg font-bold text-[#0E241C]">
+              Peran Anggota <span className="font-mono text-sm text-[#1AA266] tabular-nums">({users.length})</span>
             </h2>
           </div>
-          <div className="divide-y divide-[#34705B]/40">
+          <div className="divide-y divide-[#E2EFE7]">
             {users.map((u) => (
               <div key={u.uid} className="py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold text-[#F2F7F5]">{u.displayName}</p>
-                  <p className="text-xs text-[#98AFA7]">@{u.username}</p>
+                  <p className="text-sm font-semibold text-[#0E241C]">{u.displayName}</p>
+                  <p className="text-xs text-[#5F776D]">@{u.username}</p>
                 </div>
                 <select
                   value={u.role}

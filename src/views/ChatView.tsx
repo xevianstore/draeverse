@@ -26,7 +26,6 @@ import {
   X,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
-import { RpgPanel } from '../components/RpgUi';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -44,7 +43,7 @@ function formatClock(ts?: { toMillis?: () => number }): string {
   return new Date(ms).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function ChatView({ initialRoomId }: ChatViewProps) {
+export function ChatView({ initialRoomId, onNavigate }: ChatViewProps) {
   const { user, profile, isStaff, signIn } = useAuth();
   const { showToast } = useToast();
 
@@ -57,11 +56,8 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
 
   const [msgText, setMsgText] = useState('');
   const [sending, setSending] = useState(false);
-
-  // Mobile pane state: false = list, true = thread
   const [mobileThreadOpen, setMobileThreadOpen] = useState(!!initialRoomId);
 
-  // Modals
   const [dmModalOpen, setDmModalOpen] = useState(false);
   const [directory, setDirectory] = useState<UserProfile[]>([]);
   const [loadingDir, setLoadingDir] = useState(false);
@@ -73,7 +69,6 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
 
   const endRef = useRef<HTMLDivElement>(null);
 
-  // Public chat rooms listener
   useEffect(() => {
     setLoadingRooms(true);
     const q = query(collection(db, 'chatRooms'), where('kind', '==', 'public'), limit(20));
@@ -95,7 +90,6 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
     return () => unsub();
   }, [initialRoomId]);
 
-  // DM rooms listener (signed in only)
   useEffect(() => {
     if (!user) {
       setDmRooms([]);
@@ -126,16 +120,12 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
     [allRooms, activeRoomId]
   );
 
-  // Active room messages listener
   useEffect(() => {
     if (!activeRoom) {
       setMessages([]);
       return;
     }
-    const q = query(
-      collection(db, 'chatRooms', activeRoom.id, 'messages'),
-      limit(60)
-    );
+    const q = query(collection(db, 'chatRooms', activeRoom.id, 'messages'), limit(60));
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -206,9 +196,7 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
         )
       );
       setDirectory(
-        snap.docs
-          .map((d) => d.data() as UserProfile)
-          .filter((u) => u.uid !== user.uid)
+        snap.docs.map((d) => d.data() as UserProfile).filter((u) => u.uid !== user.uid)
       );
     } catch (err) {
       console.error('Directory load error:', err);
@@ -294,33 +282,31 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
   };
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-6">
-      <RpgPanel className="overflow-hidden h-[calc(100dvh-148px)] md:h-[calc(100dvh-132px)] min-h-[520px] grid grid-cols-1 md:grid-cols-12" corners={false}>
-        {/* LEFT PANE: Room & DM List */}
+    <div className="max-w-[1280px] mx-auto px-4 md:px-6 pt-4 md:pt-5">
+      <div className="bg-white rounded-[28px] border border-[#E2EFE7] shadow-[0_8px_28px_rgba(15,61,46,0.07)] overflow-hidden h-[calc(100dvh-180px)] md:h-[calc(100dvh-124px)] min-h-[500px] grid grid-cols-1 md:grid-cols-12">
+        {/* Kiri: Daftar Ruang & DM */}
         <aside
-          className={`md:col-span-4 border-r border-[#1F4437]/55 flex flex-col min-h-0 bg-[#07130F]/80 ${
+          className={`md:col-span-4 border-r border-[#E6F1EB] flex flex-col min-h-0 bg-white ${
             mobileThreadOpen ? 'hidden md:flex' : 'flex'
           }`}
         >
-          <div className="px-4 py-3.5 border-b border-[#1F4437]/55 flex items-center justify-between gap-2">
+          <div className="px-4 py-4 border-b border-[#EEF5F1] flex items-center justify-between gap-2">
             <div>
-              <h1 className="font-display text-lg font-bold text-[#F2F7F5]">Chat</h1>
-              <p className="text-[11px] text-[#98AFA7]">Ruang publik &amp; pesan pribadi</p>
+              <h1 className="text-lg font-extrabold text-[#0E241C]">Chat</h1>
+              <p className="text-[11px] text-[#5F776D]">Ruang publik &amp; pesan pribadi</p>
             </div>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => void handleOpenDmPicker()}
-                className="rpg-btn-ghost px-2.5 py-1.5 rounded-lg text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer"
-                title="Mulai DM baru"
+                className="rpg-btn-ghost px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
               >
-                <MessageSquarePlus className="w-3.5 h-3.5 text-[#67E8B8]" />
+                <MessageSquarePlus className="w-3.5 h-3.5" />
                 DM
               </button>
               {isStaff && (
                 <button
                   onClick={() => setNewRoomOpen(true)}
-                  className="rpg-btn-gold px-2.5 py-1.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
-                  title="Buat ruang publik baru"
+                  className="rpg-btn-primary px-3 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   Ruang
@@ -329,21 +315,20 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2.5 space-y-4">
-            {/* Public Rooms */}
+          <div className="flex-1 overflow-y-auto p-3 space-y-4">
             <div>
-              <p className="px-2 pb-1.5 text-[10px] font-display font-semibold tracking-widest text-[#D8B66E] uppercase flex items-center gap-1.5">
-                <Users className="w-3 h-3" /> Ruang Publik
+              <p className="px-2 pb-1.5 text-[11px] font-bold text-[#5F776D] flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5 text-[#22B976]" /> Ruang Publik
               </p>
               {loadingRooms ? (
-                <p className="px-2 py-3 text-xs text-[#8FA89F]">Memuat ruang...</p>
+                <p className="px-2 py-3 text-xs text-[#6F877D]">Memuat ruang...</p>
               ) : publicRooms.length === 0 ? (
-                <div className="p-3 rounded-lg border border-[#1F4437]/45 bg-[#0A1A15]/60 space-y-2">
-                  <p className="text-xs text-[#98AFA7]">Belum ada ruang obrolan.</p>
+                <div className="p-3.5 rounded-2xl bg-[#F4FAF6] space-y-2">
+                  <p className="text-xs text-[#5F776D]">Belum ada ruang obrolan.</p>
                   <button
                     onClick={() => void handleLoadStarter()}
                     disabled={seeding}
-                    className="rpg-btn-gold px-3 py-1.5 rounded-md text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer"
+                    className="rpg-btn-gold px-3.5 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Sparkles className="w-3 h-3" />
                     {seeding ? 'Memuat...' : 'Muat Data Awal'}
@@ -357,23 +342,29 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                       <button
                         key={room.id}
                         onClick={() => handleSelectRoom(room.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg flex items-start gap-2.5 transition-colors cursor-pointer ${
+                        className={`w-full text-left px-3 py-2.5 rounded-2xl flex items-center gap-3 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#143328] border border-[#67E8B8]/40 text-[#F2F7F5]'
-                            : 'hover:bg-[#0D211A] border border-transparent text-[#DCECE6]'
+                            ? 'bg-[#0F3D2E] text-white'
+                            : 'hover:bg-[#F3FAF6] text-[#0E241C]'
                         }`}
                       >
-                        <div className="w-9 h-9 rounded-lg bg-[#0A1E17] border border-[#34705B]/55 flex items-center justify-center text-[#67E8B8] shrink-0">
+                        <div
+                          className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                            active ? 'bg-white/15 text-white' : 'bg-[#E6F4EC] text-[#0F3D2E]'
+                          }`}
+                        >
                           <Hash className="w-4 h-4" />
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs sm:text-sm font-semibold truncate">{room.name}</span>
-                            <span className="text-[10px] text-[#8FA89F] shrink-0">
+                            <span className="text-sm font-bold truncate">{room.name}</span>
+                            <span className={`text-[10px] shrink-0 ${active ? 'text-white/75' : 'text-[#6F877D]'}`}>
                               {formatClock(room.lastMessageAt)}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#8FA89F] truncate mt-0.5">{room.lastMessageText}</p>
+                          <p className={`text-xs truncate mt-0.5 ${active ? 'text-white/80' : 'text-[#5F776D]'}`}>
+                            {room.lastMessageText}
+                          </p>
                         </div>
                       </button>
                     );
@@ -382,20 +373,19 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
               )}
             </div>
 
-            {/* DM Rooms */}
             <div>
-              <p className="px-2 pb-1.5 text-[10px] font-display font-semibold tracking-widest text-[#D8B66E] uppercase flex items-center gap-1.5">
-                <UserRound className="w-3 h-3" /> Pesan Pribadi (DM)
+              <p className="px-2 pb-1.5 text-[11px] font-bold text-[#5F776D] flex items-center gap-1.5">
+                <UserRound className="w-3.5 h-3.5 text-[#22B976]" /> Pesan Pribadi (DM)
               </p>
               {!user ? (
                 <button
                   onClick={() => void signIn()}
-                  className="w-full text-left px-3 py-2.5 rounded-lg bg-[#0A1A15]/70 border border-[#1F4437]/45 text-xs text-[#98AFA7] hover:text-[#67E8B8] cursor-pointer"
+                  className="w-full text-left px-3.5 py-3 rounded-2xl bg-[#F4FAF6] text-xs font-medium text-[#0F3D2E] hover:bg-[#E7F4ED] cursor-pointer"
                 >
                   Masuk dengan Google untuk membuka DM.
                 </button>
               ) : dmRooms.length === 0 ? (
-                <p className="px-2 text-xs text-[#8FA89F]">Belum ada DM. Klik tombol DM di atas untuk mulai ngobrol.</p>
+                <p className="px-2 text-xs text-[#6F877D]">Belum ada DM. Klik tombol DM di atas.</p>
               ) : (
                 <div className="space-y-1">
                   {dmRooms.map((room) => {
@@ -404,25 +394,23 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                       <button
                         key={room.id}
                         onClick={() => handleSelectRoom(room.id)}
-                        className={`w-full text-left px-3 py-2.5 rounded-lg flex items-start gap-2.5 transition-colors cursor-pointer ${
+                        className={`w-full text-left px-3 py-2.5 rounded-2xl flex items-center gap-3 transition-colors cursor-pointer ${
                           active
-                            ? 'bg-[#1F2A22] border border-[#D8B66E]/45 text-[#F2F7F5]'
-                            : 'hover:bg-[#0D211A] border border-transparent text-[#DCECE6]'
+                            ? 'bg-[#0F3D2E] text-white'
+                            : 'hover:bg-[#F3FAF6] text-[#0E241C]'
                         }`}
                       >
-                        <SafeImage
-                          alt={room.name}
-                          fallbackTitle={room.name}
-                          className="w-9 h-9 rounded-full shrink-0"
-                        />
+                        <SafeImage alt={room.name} fallbackTitle={room.name} className="w-10 h-10 rounded-full shrink-0" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs sm:text-sm font-semibold truncate">{room.name}</span>
-                            <span className="text-[10px] text-[#8FA89F] shrink-0">
+                            <span className="text-sm font-bold truncate">{room.name}</span>
+                            <span className={`text-[10px] shrink-0 ${active ? 'text-white/75' : 'text-[#6F877D]'}`}>
                               {formatClock(room.lastMessageAt)}
                             </span>
                           </div>
-                          <p className="text-[11px] text-[#8FA89F] truncate mt-0.5">{room.lastMessageText}</p>
+                          <p className={`text-xs truncate mt-0.5 ${active ? 'text-white/80' : 'text-[#5F776D]'}`}>
+                            {room.lastMessageText}
+                          </p>
                         </div>
                       </button>
                     );
@@ -433,44 +421,38 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
           </div>
         </aside>
 
-        {/* RIGHT PANE: Active Message Thread */}
+        {/* Kanan: Thread Pesan */}
         <section
-          className={`md:col-span-8 flex flex-col min-h-0 bg-[#050C0A]/75 ${
+          className={`md:col-span-8 flex flex-col min-h-0 bg-[#F7FCF9] ${
             mobileThreadOpen ? 'flex' : 'hidden md:flex'
           }`}
         >
           {activeRoom ? (
             <>
-              {/* Thread Header */}
-              <div className="px-4 py-3 border-b border-[#1F4437]/55 flex items-center gap-3 bg-[#07130F]/70">
+              <div className="px-4 py-3.5 border-b border-[#E6F1EB] flex items-center gap-3 bg-white">
                 <button
                   onClick={() => setMobileThreadOpen(false)}
-                  className="md:hidden p-1.5 rounded-lg border border-[#1F4437]/60 text-[#DCECE6] cursor-pointer"
+                  className="md:hidden w-9 h-9 rounded-xl bg-[#F0F7F3] flex items-center justify-center text-[#0F3D2E] cursor-pointer"
                   aria-label="Kembali"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
-                <div className="w-9 h-9 rounded-lg bg-[#10261F] border border-[#34705B]/55 flex items-center justify-center text-[#67E8B8] shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-[#E6F4EC] flex items-center justify-center text-[#0F3D2E] shrink-0">
                   {activeRoom.kind === 'dm' ? <UserRound className="w-4 h-4" /> : <Hash className="w-4 h-4" />}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-sm sm:text-base font-bold text-[#F2F7F5] truncate">
+                  <h2 className="text-sm sm:text-base font-extrabold text-[#0E241C] truncate">
                     {activeRoom.name}
                   </h2>
-                  <p className="text-[11px] text-[#98AFA7] truncate">{activeRoom.description}</p>
+                  <p className="text-xs text-[#5F776D] truncate">{activeRoom.description}</p>
                 </div>
               </div>
 
-              {/* Messages List */}
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
                 {messages.length === 0 ? (
                   <div className="h-full flex flex-col items-center justify-center text-center px-6">
-                    <p className="font-display text-base font-semibold text-[#D8B66E]">
-                      Belum ada pesan di sini
-                    </p>
-                    <p className="text-xs text-[#98AFA7] mt-1">
-                      Kirim sapaan pertamamu untuk memulai obrolan!
-                    </p>
+                    <p className="text-base font-bold text-[#0F3D2E]">Belum ada pesan</p>
+                    <p className="text-xs text-[#5F776D] mt-1">Kirim sapaan pertamamu sekarang!</p>
                   </div>
                 ) : (
                   messages.map((msg) => {
@@ -481,35 +463,45 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                         className={`flex items-end gap-2 ${isMine ? 'justify-end' : 'justify-start'}`}
                       >
                         {!isMine && (
-                          <SafeImage
-                            src={msg.authorAvatar}
-                            alt={msg.authorName}
-                            fallbackTitle={msg.authorName}
-                            className="w-7 h-7 rounded-full object-cover shrink-0 mb-0.5"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.('profile', msg.authorUid)}
+                            className="shrink-0 mb-1 cursor-pointer"
+                          >
+                            <SafeImage
+                              src={msg.authorAvatar}
+                              alt={msg.authorName}
+                              fallbackTitle={msg.authorName}
+                              className="w-7 h-7 rounded-full object-cover"
+                            />
+                          </button>
                         )}
-                        <div className={`max-w-[78%] sm:max-w-[68%] ${isMine ? 'items-end' : 'items-start'} flex flex-col`}>
+                        <div className={`max-w-[78%] sm:max-w-[66%] flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
                           {!isMine && (
-                            <div className="flex items-center gap-1 text-[11px] mb-0.5 px-1">
-                              <span className="font-semibold text-[#C6DBD3]">{msg.authorName}</span>
+                            <button
+                              type="button"
+                              onClick={() => onNavigate?.('profile', msg.authorUid)}
+                              className="flex items-center gap-1 text-[11px] mb-0.5 px-1 hover:underline cursor-pointer"
+                            >
+                              <span className="font-semibold text-[#3C564B]">{msg.authorName}</span>
                               {(msg.authorRole === 'admin' || msg.authorRole === 'staff') && (
-                                <Crown className="w-3 h-3 text-[#D8B66E]" />
+                                <Crown className="w-3 h-3 text-[#22B976]" />
                               )}
                               {msg.authorRole === 'artist' && (
-                                <BadgeCheck className="w-3 h-3 text-[#67E8B8]" />
+                                <BadgeCheck className="w-3 h-3 text-[#22B976]" />
                               )}
-                            </div>
+                            </button>
                           )}
                           <div
-                            className={`px-3.5 py-2 rounded-2xl text-xs sm:text-sm leading-relaxed break-words ${
+                            className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed break-words shadow-xs ${
                               isMine
-                                ? 'bg-gradient-to-br from-[#174A38] to-[#0F3125] text-[#F2F7F5] border border-[#67E8B8]/40 rounded-br-sm'
-                                : 'bg-[#0C1D17] text-[#E6F1ED] border border-[#1F4437]/65 rounded-bl-sm'
+                                ? 'bg-[#0F3D2E] text-white rounded-br-sm'
+                                : 'bg-white text-[#0E241C] border border-[#E2EFE7] rounded-bl-sm'
                             }`}
                           >
                             {msg.text}
                           </div>
-                          <span className="text-[10px] text-[#6F887F] mt-0.5 px-1">
+                          <span className="text-[10px] text-[#7A9188] mt-1 px-1">
                             {formatClock(msg.createdAt)}
                           </span>
                         </div>
@@ -520,10 +512,9 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                 <div ref={endRef} />
               </div>
 
-              {/* Message Composer */}
               <form
                 onSubmit={(e) => void handleSendMessage(e)}
-                className="p-3 border-t border-[#1F4437]/55 bg-[#07130F]/85 flex items-center gap-2"
+                className="p-3 bg-white border-t border-[#E6F1EB] flex items-center gap-2"
               >
                 <input
                   type="text"
@@ -531,12 +522,12 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                   onChange={(e) => setMsgText(e.target.value)}
                   maxLength={LIMITS.ROOM_MSG_MAX}
                   placeholder={user ? 'Tulis pesan...' : 'Masuk dengan Google untuk mengirim pesan...'}
-                  className="rpg-input flex-1 px-4 py-2.5 rounded-xl text-sm"
+                  className="rpg-input flex-1 px-4 py-2.5 text-sm rounded-full"
                 />
                 <button
                   type="submit"
                   disabled={sending || (!!user && !msgText.trim())}
-                  className="rpg-btn-primary h-[42px] px-4 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+                  className="rpg-btn-primary h-[42px] px-5 text-xs inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span className="hidden sm:inline">{user ? 'Kirim' : 'Masuk'}</span>
@@ -544,79 +535,71 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
               </form>
             </>
           ) : (
-            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-3">
-              <Users className="w-10 h-10 text-[#34705B]" />
-              <p className="font-display text-lg font-semibold text-[#F2F7F5]">Pilih Ruang Obrolan</p>
-              <p className="text-xs text-[#98AFA7] max-w-xs">
-                Pilih salah satu ruang publik di samping atau mulai pesan pribadi (DM) dengan penggemar dan artis lainnya.
+            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center space-y-2">
+              <Users className="w-10 h-10 text-[#9FC4B1]" />
+              <p className="text-base font-bold text-[#0E241C]">Pilih Ruang Obrolan</p>
+              <p className="text-xs text-[#5F776D] max-w-xs">
+                Pilih ruang publik di samping atau mulai DM baru dengan sesama penggemar.
               </p>
             </div>
           )}
         </section>
-      </RpgPanel>
+      </div>
 
-      {/* DM Picker Modal */}
+      {/* Modal DM Baru */}
       {dmModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <RpgPanel variant="gold" className="w-full max-w-md overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#1F4437]/60 flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-[#D8B66E]">Mulai Pesan Pribadi (DM)</h3>
-              <button
-                onClick={() => setDmModalOpen(false)}
-                className="p-1 text-[#98AFA7] hover:text-[#F2F7F5] cursor-pointer"
-              >
+        <div className="fixed inset-0 z-50 bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#DFEEE5] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EEF5F1] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0E241C]">Mulai Pesan Pribadi</h3>
+              <button onClick={() => setDmModalOpen(false)} className="p-1.5 rounded-full hover:bg-[#F0F7F3] text-[#5F776D] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-3 max-h-80 overflow-y-auto space-y-1.5">
+            <div className="p-3 max-h-80 overflow-y-auto space-y-1">
               {loadingDir ? (
-                <p className="p-4 text-center text-xs text-[#98AFA7]">Memuat daftar anggota...</p>
+                <p className="p-4 text-center text-xs text-[#5F776D]">Memuat daftar anggota...</p>
               ) : directory.length === 0 ? (
-                <p className="p-4 text-center text-xs text-[#98AFA7]">
-                  Belum ada anggota lain yang terdaftar.
-                </p>
+                <p className="p-4 text-center text-xs text-[#5F776D]">Belum ada anggota lain terdaftar.</p>
               ) : (
                 directory.map((member) => (
                   <button
                     key={member.uid}
                     onClick={() => void handleStartDm(member)}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[#132E24] transition-colors text-left cursor-pointer"
+                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl hover:bg-[#F3FAF6] text-left cursor-pointer"
                   >
                     <SafeImage
                       src={member.avatarUrl}
                       alt={member.displayName}
                       fallbackTitle={member.displayName}
-                      className="w-9 h-9 rounded-full object-cover shrink-0"
+                      className="w-10 h-10 rounded-full object-cover shrink-0"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-[#F2F7F5] truncate">{member.displayName}</p>
-                      <p className="text-xs text-[#98AFA7] truncate">@{member.username}</p>
+                      <p className="text-sm font-bold text-[#0E241C] truncate">{member.displayName}</p>
+                      <p className="text-xs text-[#5F776D] truncate">@{member.username}</p>
                     </div>
-                    <span className="text-[10px] uppercase font-display text-[#67E8B8]">{member.role}</span>
+                    <span className="text-[11px] font-semibold text-[#22B976] capitalize">{member.role}</span>
                   </button>
                 ))
               )}
             </div>
-          </RpgPanel>
+          </div>
         </div>
       )}
 
-      {/* New Public Room Modal (Staff Only) */}
+      {/* Modal Buat Ruang Baru */}
       {newRoomOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <RpgPanel variant="gold" className="w-full max-w-md overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#1F4437]/60 flex items-center justify-between">
-              <h3 className="font-display text-base font-bold text-[#D8B66E]">Buat Ruang Publik</h3>
-              <button
-                onClick={() => setNewRoomOpen(false)}
-                className="p-1 text-[#98AFA7] hover:text-[#F2F7F5] cursor-pointer"
-              >
+        <div className="fixed inset-0 z-50 bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl border border-[#DFEEE5] shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#EEF5F1] flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#0E241C]">Buat Ruang Publik</h3>
+              <button onClick={() => setNewRoomOpen(false)} className="p-1.5 rounded-full hover:bg-[#F0F7F3] text-[#5F776D] cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={(e) => void handleCreatePublicRoom(e)} className="p-4 space-y-3">
+            <form onSubmit={(e) => void handleCreatePublicRoom(e)} className="p-5 space-y-3.5">
               <div>
-                <label className="block text-xs text-[#C6DBD3] mb-1">Nama Ruang</label>
+                <label className="block text-xs font-semibold text-[#0E241C] mb-1">Nama Ruang</label>
                 <input
                   type="text"
                   required
@@ -625,38 +608,30 @@ export function ChatView({ initialRoomId }: ChatViewProps) {
                   value={newRoomName}
                   onChange={(e) => setNewRoomName(e.target.value)}
                   placeholder="Contoh: Nobar Konser Draevens"
-                  className="rpg-input w-full px-3 py-2 rounded-lg text-sm"
+                  className="rpg-input w-full px-4 py-2.5 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#C6DBD3] mb-1">Deskripsi Singkat</label>
+                <label className="block text-xs font-semibold text-[#0E241C] mb-1">Deskripsi Singkat</label>
                 <input
                   type="text"
                   maxLength={240}
                   value={newRoomDesc}
                   onChange={(e) => setNewRoomDesc(e.target.value)}
                   placeholder="Topik utama ruang obrolan ini..."
-                  className="rpg-input w-full px-3 py-2 rounded-lg text-sm"
+                  className="rpg-input w-full px-4 py-2.5 text-sm"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setNewRoomOpen(false)}
-                  className="rpg-btn-ghost px-4 py-2 rounded-lg text-xs cursor-pointer"
-                >
+                <button type="button" onClick={() => setNewRoomOpen(false)} className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer">
                   Batal
                 </button>
-                <button
-                  type="submit"
-                  disabled={creatingRoom}
-                  className="rpg-btn-primary px-4 py-2 rounded-lg text-xs font-semibold cursor-pointer"
-                >
+                <button type="submit" disabled={creatingRoom} className="rpg-btn-primary px-5 py-2 text-xs cursor-pointer">
                   {creatingRoom ? 'Membuat...' : 'Buat Ruang'}
                 </button>
               </div>
             </form>
-          </RpgPanel>
+          </div>
         </div>
       )}
     </div>

@@ -43,13 +43,20 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   formatCount,
   LIMITS,
+  NavRoute,
   SHORT_CATEGORIES,
   ShortCategory,
   ShortVideo,
   VideoComment,
 } from '../lib/types';
 
-export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
+export function ShortsView({
+  initialVideoId,
+  onNavigate,
+}: {
+  initialVideoId?: string;
+  onNavigate?: (route: NavRoute, refId?: string) => void;
+}) {
   const { user, profile, signIn, followedUids, toggleFollow } = useAuth();
   const { showToast } = useToast();
   const [videos, setVideos] = useState<ShortVideo[]>([]);
@@ -302,27 +309,27 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-0 md:px-8 md:pt-5 flex flex-col gap-4 md:h-[calc(100vh-80px)] fx-enter">
+    <div className="max-w-[1440px] mx-auto px-0 md:px-8 md:pt-4 flex flex-col gap-3 md:h-[calc(100vh-80px)] fx-enter">
       {/* Toolbar */}
-      <div className="px-4 md:px-0 pt-3 md:pt-0 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          <div className="flex items-center gap-1 p-1 rounded-lg border border-[#34705B]/60 bg-[#050D0A] shrink-0">
+      <div className="px-4 md:px-0 pt-2 md:pt-0 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#E2EFE7] shadow-sm shrink-0">
             <button
               onClick={() => setMode('forYou')}
-              className={`px-3 py-1.5 rounded text-xs font-display tracking-wider uppercase cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 mode === 'forYou'
-                  ? 'bg-[#103226] text-[#67E8B8] border border-[#67E8B8]/45'
-                  : 'text-[#98AFA7] border border-transparent hover:text-[#F2F7F5]'
+                  ? 'bg-[#0F3D2E] text-white'
+                  : 'text-[#5F776D] hover:text-[#0E241C]'
               }`}
             >
-              For You
+              Untuk Kamu
             </button>
             <button
               onClick={() => setMode('trending')}
-              className={`px-3 py-1.5 rounded text-xs font-display tracking-wider uppercase cursor-pointer ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 mode === 'trending'
-                  ? 'bg-[#2A2213] text-[#D8B66E] border border-[#D8B66E]/45'
-                  : 'text-[#98AFA7] border border-transparent hover:text-[#F2F7F5]'
+                  ? 'bg-[#22B976] text-white'
+                  : 'text-[#5F776D] hover:text-[#0E241C]'
               }`}
             >
               Trending
@@ -335,26 +342,26 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                 setCategoryFilter(cat);
                 setActiveIndex(0);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                 categoryFilter === cat
-                  ? 'border-[#67E8B8]/60 bg-[#102B22] text-[#67E8B8]'
-                  : 'border-[#34705B]/45 bg-[#06120E] text-[#98AFA7] hover:border-[#D8B66E]/60 hover:text-[#F2F7F5]'
+                  ? 'border-[#0F3D2E] bg-[#E6F4EC] text-[#0F3D2E]'
+                  : 'border-[#DCECE3] bg-white text-[#5F776D] hover:border-[#22B976] hover:text-[#0E241C]'
               }`}
             >
-              {cat}
+              {cat === 'All' ? 'Semua' : cat}
             </button>
           ))}
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="relative flex-1 sm:w-56">
-            <Search className="w-3.5 h-3.5 text-[#67E8B8] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#5F776D] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search videos or #tags"
-              className="rpg-input w-full pl-8 pr-3 py-2 text-xs"
+              placeholder="Cari video atau #tag"
+              className="rpg-input w-full pl-8 pr-3 py-2 text-xs bg-white"
             />
           </div>
           <button
@@ -362,42 +369,42 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
               if (!user) void signIn();
               else setUploadOpen(true);
             }}
-            className="rpg-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs font-display tracking-wider uppercase whitespace-nowrap cursor-pointer"
+            className="rpg-btn-gold inline-flex items-center gap-1.5 px-4 py-2 text-xs whitespace-nowrap cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            Upload
+            Unggah
           </button>
         </div>
       </div>
 
-      {/* Main Dark RPG Video Stage */}
-      <div className="flex-1 min-h-0 flex items-center justify-center gap-6 relative pb-2">
+      {/* Main Video Stage */}
+      <div className="flex-1 min-h-0 flex items-center justify-center gap-5 relative pb-2">
         {loading ? (
-          <div className="w-full max-w-[400px] aspect-[9/16] max-h-[76vh] rounded-2xl border border-[#34705B]/55 bg-[#081712] animate-pulse" />
+          <div className="w-full max-w-[400px] aspect-[9/16] max-h-[76vh] rounded-3xl bg-[#E6F4EC] animate-pulse" />
         ) : filteredVideos.length === 0 ? (
-          <RpgPanel variant="gold" className="w-full max-w-2xl p-8 md:p-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center mx-4">
-            <div className="aspect-[9/16] max-h-[340px] w-full mx-auto rounded-xl overflow-hidden border border-[#67E8B8]/40">
+          <RpgPanel variant="gold" className="w-full max-w-2xl p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-center mx-4">
+            <div className="aspect-[9/16] max-h-[320px] w-full mx-auto rounded-3xl overflow-hidden bg-[#E6F4EC]">
               <RpgArtCard kind="short" title="DRAEVERSE Shorts" subtitle={BRAND_INFO.parentCompany} className="w-full h-full" />
             </div>
-            <div className="space-y-4">
-              <p className="text-[11px] font-display tracking-[0.22em] text-[#D8B66E] uppercase">
-                Vertical Portal
+            <div className="space-y-3.5">
+              <p className="text-xs font-semibold text-[#1AA266]">
+                Video Vertikal
               </p>
-              <h2 className="font-display text-3xl font-semibold text-[#F2F7F5]">
-                Share Your First Short
+              <h2 className="text-2xl font-bold text-[#0E241C]">
+                Bagikan Short Pertamamu
               </h2>
-              <p className="text-sm text-[#98AFA7] leading-relaxed">
-                No vertical videos match this filter yet. Upload an MP4 or WebM clip (up to 180 seconds) for {BRAND_INFO.parentCompany} fans.
+              <p className="text-sm text-[#5F776D] leading-relaxed">
+                Belum ada video vertikal yang sesuai filter ini. Unggah klip MP4 atau WebM (maks 180 detik) untuk komunitas {BRAND_INFO.parentCompany}.
               </p>
               <button
                 onClick={() => {
                   if (!user) void signIn();
                   else setUploadOpen(true);
                 }}
-                className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs font-display tracking-wider uppercase cursor-pointer"
+                className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Upload Short
+                Unggah Short
               </button>
             </div>
           </RpgPanel>
@@ -412,7 +419,7 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                   setActiveIndex(idx);
                 }
               }}
-              className="shorts-snap h-[calc(100vh-195px)] md:h-full w-full max-w-[440px] overflow-y-auto rounded-none md:rounded-2xl border-0 md:border md:border-[#D8B66E]/45 bg-[#040A08] shadow-[0_0_40px_rgba(16,60,44,0.45)]"
+              className="shorts-snap h-[calc(100vh-205px)] md:h-full w-full max-w-[430px] overflow-y-auto rounded-none md:rounded-[28px] border-0 md:border md:border-[#DCECE3] bg-[#0B1D16] shadow-[0_18px_48px_rgba(15,61,46,0.18)]"
             >
               {filteredVideos.map((video) => {
                 const isPaused = pausedIds.has(video.id);
@@ -423,7 +430,7 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                 return (
                   <div
                     key={video.id}
-                    className="shorts-snap-item relative h-full w-full flex items-center justify-center bg-[#040A08] overflow-hidden"
+                    className="shorts-snap-item relative h-full w-full flex items-center justify-center bg-[#0B1D16] overflow-hidden"
                   >
                     {video.videoUrl ? (
                       <video
@@ -449,12 +456,12 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                       <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
                     )}
 
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-[#030806]/95 via-[#030806]/45 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
 
                     <button
                       onClick={() => setMuted((m) => !m)}
-                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-[#06140F]/70 border border-[#67E8B8]/40 backdrop-blur-md text-[#F2F7F5] flex items-center justify-center hover:border-[#D8B66E] cursor-pointer"
-                      aria-label={muted ? 'Unmute video' : 'Mute video'}
+                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/65 cursor-pointer"
+                      aria-label={muted ? 'Aktifkan suara' : 'Bisukan video'}
                     >
                       {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
@@ -462,21 +469,21 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                     {isPaused && (
                       <button
                         onClick={() => handleTogglePlay(video.id)}
-                        className="absolute inset-0 flex items-center justify-center bg-[#030806]/35 cursor-pointer"
-                        aria-label="Play video"
+                        className="absolute inset-0 flex items-center justify-center bg-black/25 cursor-pointer"
+                        aria-label="Putar video"
                       >
-                        <div className="w-16 h-16 rounded-full bg-[#0A2018]/90 border border-[#D8B66E] flex items-center justify-center text-[#D8B66E] shadow-[0_0_28px_rgba(216,182,110,0.4)]">
+                        <div className="w-16 h-16 rounded-full bg-white/95 text-[#0F3D2E] flex items-center justify-center shadow-xl">
                           <Play className="w-7 h-7 fill-current ml-1" />
                         </div>
                       </button>
                     )}
 
                     {/* Right-side interaction rail */}
-                    <div className="absolute right-3 bottom-24 flex flex-col items-center gap-3.5 text-[#F2F7F5]">
+                    <div className="absolute right-3 bottom-24 flex flex-col items-center gap-3 text-white">
                       <button
                         onClick={() => handleTogglePlay(video.id)}
-                        className="w-10 h-10 rounded-full bg-[#06140F]/70 border border-[#34705B]/70 backdrop-blur-sm flex items-center justify-center hover:border-[#67E8B8] cursor-pointer"
-                        aria-label={isPaused ? 'Play' : 'Pause'}
+                        className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center hover:bg-black/65 cursor-pointer"
+                        aria-label={isPaused ? 'Putar' : 'Jeda'}
                       >
                         {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
                       </button>
@@ -486,25 +493,25 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                         className="flex flex-col items-center gap-1 cursor-pointer"
                       >
                         <div
-                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm border ${
+                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors ${
                             isLiked
-                              ? 'bg-[#B42318]/90 border-[#F87171]'
-                              : 'bg-[#06140F]/70 border-[#34705B]/70 hover:border-[#F87171]/70'
+                              ? 'bg-[#DC2626] text-white'
+                              : 'bg-black/45 hover:bg-black/65 text-white'
                           }`}
                         >
                           <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
                         </div>
-                        <span className="text-[11px] font-mono tabular-nums">{formatCount(video.likesCount)}</span>
+                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.likesCount)}</span>
                       </button>
 
                       <button
                         onClick={() => setCommentTarget(video)}
                         className="flex flex-col items-center gap-1 cursor-pointer"
                       >
-                        <div className="w-11 h-11 rounded-full bg-[#06140F]/70 border border-[#34705B]/70 hover:border-[#67E8B8] backdrop-blur-sm flex items-center justify-center">
+                        <div className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm flex items-center justify-center">
                           <MessageCircle className="w-5 h-5" />
                         </div>
-                        <span className="text-[11px] font-mono tabular-nums">{formatCount(video.commentsCount)}</span>
+                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.commentsCount)}</span>
                       </button>
 
                       <button
@@ -512,64 +519,70 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                         className="flex flex-col items-center gap-1 cursor-pointer"
                       >
                         <div
-                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm border ${
+                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors ${
                             isSaved
-                              ? 'bg-[#D8B66E] border-[#F5E0A8] text-[#050D0A]'
-                              : 'bg-[#06140F]/70 border-[#34705B]/70 hover:border-[#D8B66E]'
+                              ? 'bg-[#22B976] text-white'
+                              : 'bg-black/45 hover:bg-black/65 text-white'
                           }`}
                         >
                           <Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} />
                         </div>
-                        <span className="text-[11px] font-mono tabular-nums">{formatCount(video.bookmarksCount)}</span>
+                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.bookmarksCount)}</span>
                       </button>
 
                       <button
                         onClick={() => void handleShare(video)}
-                        className="w-11 h-11 rounded-full bg-[#06140F]/70 border border-[#34705B]/70 hover:border-[#67E8B8] backdrop-blur-sm flex items-center justify-center cursor-pointer"
-                        aria-label="Share video"
+                        className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm flex items-center justify-center cursor-pointer"
+                        aria-label="Bagikan video"
                       >
                         <Share2 className="w-5 h-5" />
                       </button>
 
                       <button
                         onClick={() => setReportTarget(video)}
-                        className="w-9 h-9 rounded-full bg-[#06140F]/65 border border-[#34705B]/50 backdrop-blur-sm flex items-center justify-center opacity-80 hover:opacity-100 hover:border-[#F87171] cursor-pointer"
-                        aria-label="Report video"
+                        className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center opacity-80 hover:opacity-100 cursor-pointer"
+                        aria-label="Laporkan video"
                       >
                         <Flag className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     {/* Bottom creator & caption info */}
-                    <div className="absolute left-4 right-16 bottom-4 text-[#F2F7F5] space-y-2">
+                    <div className="absolute left-4 right-16 bottom-4 text-white space-y-2">
                       <div className="flex items-center gap-2.5">
-                        <SafeImage
-                          src={video.creatorAvatar}
-                          alt={video.creatorName}
-                          className="w-9 h-9 rounded-full object-cover border border-[#D8B66E]"
-                        />
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{video.creatorName}</p>
-                          <p className="text-[11px] text-[#D8B66E] truncate">@{video.creatorHandle} · {video.category}</p>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onNavigate?.('profile', video.creatorUid)}
+                          className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                        >
+                          <SafeImage
+                            src={video.creatorAvatar}
+                            alt={video.creatorName}
+                            className="w-9 h-9 rounded-full object-cover ring-2 ring-white/80 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-sm font-bold truncate drop-shadow hover:underline">{video.creatorName}</p>
+                            <p className="text-[11px] text-[#7BE4B2] truncate">@{video.creatorHandle} · {video.category}</p>
+                          </div>
+                        </button>
                         {user?.uid !== video.creatorUid && (
                           <button
                             onClick={() => {
                               if (!user) void signIn();
                               else void toggleFollow(video.creatorUid, video.creatorName);
                             }}
-                            className={`ml-1 px-3 py-1 rounded text-[11px] font-display tracking-wider uppercase cursor-pointer shrink-0 ${
-                              isFollowing ? 'rpg-btn-gold' : 'rpg-btn-primary'
+                            className={`ml-1 px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer shrink-0 ${
+                              isFollowing ? 'bg-[#22B976] text-white' : 'bg-white text-[#0F3D2E]'
                             }`}
                           >
-                            {isFollowing ? 'Following' : 'Follow'}
+                            {isFollowing ? 'Mengikuti' : 'Ikuti'}
                           </button>
                         )}
                       </div>
-                      <p className="text-sm font-medium leading-snug">{video.title}</p>
-                      {video.caption && <p className="text-xs text-[#C7DBD3] line-clamp-2">{video.caption}</p>}
+                      <p className="text-sm font-semibold leading-snug drop-shadow">{video.title}</p>
+                      {video.caption && <p className="text-xs text-white/85 line-clamp-2">{video.caption}</p>}
                       {video.hashtags && video.hashtags.length > 0 && (
-                        <div className="flex flex-wrap gap-2 text-xs text-[#67E8B8]">
+                        <div className="flex flex-wrap gap-2 text-xs text-[#7BE4B2]">
                           {video.hashtags.map((tag) => (
                             <button
                               key={tag}
@@ -582,7 +595,7 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
                         </div>
                       )}
                       {video.musicTitle && (
-                        <p className="inline-flex items-center gap-1.5 text-[11px] text-[#D8B66E]">
+                        <p className="inline-flex items-center gap-1.5 text-[11px] text-white/80">
                           <Music className="w-3 h-3" /> {video.musicTitle}
                         </p>
                       )}
@@ -593,23 +606,23 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
             </div>
 
             {/* Desktop vertical step controls */}
-            <div className="hidden md:flex flex-col gap-3">
+            <div className="hidden md:flex flex-col gap-2.5">
               <button
                 onClick={() => scrollToIndex(activeIndex - 1)}
                 disabled={activeIndex === 0}
-                className="w-11 h-11 rounded-full border border-[#34705B]/70 bg-[#081712] text-[#67E8B8] flex items-center justify-center hover:border-[#D8B66E] disabled:opacity-35 cursor-pointer"
-                aria-label="Previous Short"
+                className="w-11 h-11 rounded-full border border-[#DCECE3] bg-white text-[#0F3D2E] shadow-sm flex items-center justify-center hover:border-[#22B976] disabled:opacity-35 cursor-pointer"
+                aria-label="Short sebelumnya"
               >
                 <ChevronUp className="w-5 h-5" />
               </button>
-              <span className="text-center text-xs font-mono tabular-nums text-[#D8B66E]">
+              <span className="text-center text-xs font-mono font-semibold tabular-nums text-[#0F3D2E]">
                 {activeIndex + 1}/{filteredVideos.length}
               </span>
               <button
                 onClick={() => scrollToIndex(activeIndex + 1)}
                 disabled={activeIndex >= filteredVideos.length - 1}
-                className="w-11 h-11 rounded-full border border-[#34705B]/70 bg-[#081712] text-[#67E8B8] flex items-center justify-center hover:border-[#D8B66E] disabled:opacity-35 cursor-pointer"
-                aria-label="Next Short"
+                className="w-11 h-11 rounded-full border border-[#DCECE3] bg-white text-[#0F3D2E] shadow-sm flex items-center justify-center hover:border-[#22B976] disabled:opacity-35 cursor-pointer"
+                aria-label="Short berikutnya"
               >
                 <ChevronDown className="w-5 h-5" />
               </button>
@@ -620,51 +633,51 @@ export function ShortsView({ initialVideoId }: { initialVideoId?: string }) {
 
       {/* Comments Drawer */}
       {commentTarget && (
-        <div className="fixed inset-0 z-[70] bg-[#020605]/75 backdrop-blur-sm flex items-end md:items-center justify-center md:justify-end p-0 md:p-6">
-          <RpgPanel variant="gold" className="w-full md:w-96 h-[70vh] md:h-[80vh] flex flex-col overflow-hidden shadow-2xl">
-            <div className="px-5 py-4 border-b border-[#D8B66E]/35 flex items-center justify-between">
-              <h3 className="font-display text-xl font-semibold text-[#F2F7F5]">
-                Comments <span className="font-mono text-sm text-[#67E8B8] tabular-nums">({formatCount(comments.length)})</span>
+        <div className="fixed inset-0 z-[70] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-end md:items-center justify-center md:justify-end p-0 md:p-6">
+          <RpgPanel variant="gold" className="w-full md:w-96 h-[70vh] md:h-[80vh] flex flex-col overflow-hidden shadow-2xl rounded-b-none md:rounded-3xl">
+            <div className="px-5 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#0E241C]">
+                Komentar <span className="font-mono text-sm text-[#1AA266] tabular-nums">({formatCount(comments.length)})</span>
               </h3>
               <button
                 onClick={() => setCommentTarget(null)}
-                className="p-1.5 rounded-lg text-[#98AFA7] hover:text-[#F2F7F5] hover:bg-[#10261E] cursor-pointer"
-                aria-label="Close comments"
+                className="p-1.5 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
+                aria-label="Tutup komentar"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {comments.length === 0 ? (
-                <p className="text-sm text-[#98AFA7] text-center py-8">Be the first to leave a note.</p>
+                <p className="text-sm text-[#5F776D] text-center py-8">Jadilah yang pertama berkomentar.</p>
               ) : (
                 comments.map((c) => (
                   <div key={c.id} className="flex items-start gap-3">
                     <SafeImage
                       src={c.authorAvatar}
                       alt={c.authorName}
-                      className="w-8 h-8 rounded-full object-cover border border-[#34705B]/70 shrink-0"
+                      className="w-8 h-8 rounded-full object-cover border border-[#E2EFE7] shrink-0"
                     />
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-[#67E8B8]">{c.authorName}</p>
-                      <p className="text-sm text-[#D6E4DE] leading-snug mt-0.5 break-words">{c.text}</p>
+                      <p className="text-xs font-bold text-[#0F3D2E]">{c.authorName}</p>
+                      <p className="text-sm text-[#2A4238] leading-snug mt-0.5 break-words">{c.text}</p>
                     </div>
                   </div>
                 ))
               )}
             </div>
-            <form onSubmit={handlePostComment} className="p-3 border-t border-[#34705B]/45 flex items-center gap-2 bg-[#040B09]">
+            <form onSubmit={handlePostComment} className="p-3 border-t border-[#E2EFE7] flex items-center gap-2 bg-white">
               <input
                 value={commentDraft}
                 onChange={(e) => setCommentDraft(e.target.value)}
                 maxLength={LIMITS.COMMENT_MAX}
-                placeholder={user ? 'Write a comment...' : 'Sign in to comment'}
+                placeholder={user ? 'Tulis komentar...' : 'Masuk untuk berkomentar'}
                 className="rpg-input flex-1 px-3.5 py-2 text-sm"
               />
               <button
                 type="submit"
                 className="rpg-btn-primary w-10 h-10 flex items-center justify-center cursor-pointer"
-                aria-label="Post comment"
+                aria-label="Kirim komentar"
               >
                 <Send className="w-4 h-4" />
               </button>
