@@ -128,6 +128,30 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  const allowedOrigins = new Set(
+    [
+      'https://draeverse.netlify.app',
+      'http://localhost:3000',
+      'http://localhost:5173',
+      ...(process.env.ALLOWED_ORIGINS || '').split(',').map((s) => s.trim()),
+    ].filter(Boolean)
+  );
+
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   // Public non-secret LiveKit & platform status
   app.get('/api/livekit/status', (_req: Request, res: Response) => {
     const cfg = getEffectiveLiveKitConfig();

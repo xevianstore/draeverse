@@ -1,5 +1,11 @@
 import { auth } from './firebase';
 
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/+$/, '');
+
+function apiUrl(path: string): string {
+  return `${API_BASE}${path}`;
+}
+
 export interface LiveKitStatus {
   configured: boolean;
   url: string | null;
@@ -29,8 +35,9 @@ async function getAuthHeaders(forceRefresh = false): Promise<HeadersInit> {
 }
 
 async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Response> {
+  const target = apiUrl(url);
   const headers = await getAuthHeaders(false);
-  let res = await fetch(url, {
+  let res = await fetch(target, {
     ...init,
     headers: { ...headers, ...(init.headers || {}) },
   });
@@ -38,7 +45,7 @@ async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Respo
   // Auto-retry once with a force-refreshed Firebase ID token if token expired/invalid
   if (res.status === 401 && auth.currentUser) {
     const freshHeaders = await getAuthHeaders(true);
-    res = await fetch(url, {
+    res = await fetch(target, {
       ...init,
       headers: { ...freshHeaders, ...(init.headers || {}) },
     });
@@ -48,6 +55,13 @@ async function fetchWithAuth(url: string, init: RequestInit = {}): Promise<Respo
 }
 
 async function readJsonSafe<T>(res: Response): Promise<T & { error?: string; message?: string }> {
+  if (res.status === 405) {
+    return {
+      error: 'METHOD_NOT_ALLOWED',
+      message:
+        'Backend API (/api/*) tidak berjalan di hosting statis ini (misalnya Netlify). Buka dari URL aplikasi AI Studio atau atur VITE_API_BASE_URL ke server backend Node.',
+    } as T & { error?: string; message?: string };
+  }
   const text = await res.text();
   try {
     return (text ? JSON.parse(text) : {}) as T & { error?: string; message?: string };
@@ -57,7 +71,7 @@ async function readJsonSafe<T>(res: Response): Promise<T & { error?: string; mes
 }
 
 export async function fetchLiveKitStatus(): Promise<LiveKitStatus> {
-  const res = await fetch('/api/livekit/status');
+  const res = await fetch(apiUrl('/api/livekit/status'));
   if (!res.ok) throw new Error('Tidak dapat mengecek status LiveKit.');
   return (await readJsonSafe<LiveKitStatus>(res)) as LiveKitStatus;
 }
