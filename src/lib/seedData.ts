@@ -3,7 +3,7 @@ import { db, handleFirestoreError, OperationType } from './firebase';
 
 export async function loadStarterRealmData(actorUid: string, actorName: string): Promise<{ created: boolean; message: string }> {
   try {
-    const sentinelRef = doc(db, 'communities', 'emerald-conservatory');
+    const sentinelRef = doc(db, 'notices', 'welcome-gate-launch');
     const existing = await getDoc(sentinelRef);
     const hasCore = existing.exists();
 

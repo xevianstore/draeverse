@@ -420,7 +420,7 @@ service cloud.firestore {
 
     function canAccessChatRoom(roomId) {
       let room = get(/databases/$(database)/documents/chatRooms/$(roomId)).data;
-      return room.kind == 'public' || (isSignedIn() && room.participantUids is list && request.auth.uid in room.participantUids) || isStaff();
+      return room.kind == 'public' || (isSignedIn() && room.participantUids is list && request.auth.uid in room.participantUids);
     }
 
     // --- Collection Rules ---
@@ -813,8 +813,8 @@ service cloud.firestore {
     }
 
     match /chatRooms/{roomId} {
-      allow get: if isValidId(roomId) && (isStaff() || (resource != null && (existing().kind == 'public' || (isSignedIn() && existing().participantUids is list && request.auth.uid in existing().participantUids))));
-      allow list: if existing().kind == 'public' || (isSignedIn() && existing().participantUids is list && request.auth.uid in existing().participantUids) || isStaff();
+      allow get: if isValidId(roomId) && resource != null && (existing().kind == 'public' || (isSignedIn() && existing().participantUids is list && request.auth.uid in existing().participantUids));
+      allow list: if existing().kind == 'public' || (isSignedIn() && existing().participantUids is list && request.auth.uid in existing().participantUids);
       allow create: if isValidId(roomId) && isVerified() && isValidChatRoom(incoming())
         && incoming().createdByUid == request.auth.uid
         && incoming().createdAt == request.time

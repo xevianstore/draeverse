@@ -80,7 +80,7 @@ function AppContent() {
       {route === 'feed' && <FeedView onNavigate={handleNavigate} />}
       {route === 'chat' && <ChatView initialRoomId={refId} onNavigate={handleNavigate} />}
       {route === 'discover' && <DiscoverView onNavigate={handleNavigate} />}
-      {route === 'communities' && <CommunitiesView onNavigate={handleNavigate} />}
+      {route === 'communities' && <CommunitiesView />}
       {route === 'shorts' && <ShortsView initialVideoId={refId} onNavigate={handleNavigate} />}
       {route === 'live' && <LiveView initialStreamId={refId} onNavigate={handleNavigate} />}
       {route === 'artists' && <ArtistsView onNavigate={handleNavigate} />}
