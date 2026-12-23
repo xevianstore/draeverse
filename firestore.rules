@@ -87,7 +87,7 @@ service cloud.firestore {
 
     function isValidArtist(d) {
       return d.keys().hasAll(['ownerUid', 'stageName', 'handle', 'kind', 'isVerified', 'isFeatured', 'isPublic', 'followerCount', 'createdAt'])
-        && d.keys().hasOnly(['ownerUid', 'stageName', 'handle', 'kind', 'communityId', 'communityName', 'avatarUrl', 'bannerUrl', 'bio', 'isVerified', 'isFeatured', 'isPublic', 'followerCount', 'createdAt'])
+        && d.keys().hasOnly(['ownerUid', 'stageName', 'handle', 'kind', 'communityId', 'communityName', 'avatarUrl', 'bannerUrl', 'bio', 'isVerified', 'isFeatured', 'isPublic', 'followerCount', 'memberUids', 'createdAt'])
         && d.ownerUid is string && isValidId(d.ownerUid)
         && d.stageName is string && d.stageName.size() >= 1 && d.stageName.size() <= 80
         && d.handle is string && d.handle.size() >= 2 && d.handle.size() <= 40
@@ -101,6 +101,7 @@ service cloud.firestore {
         && d.isFeatured is bool
         && d.isPublic is bool
         && d.followerCount is number && d.followerCount >= 0
+        && (!('memberUids' in d) || isBoundedStringArray(d.memberUids, 30))
         && d.createdAt is timestamp;
     }
 
@@ -482,14 +483,14 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && (isStaff() || (incoming().ownerUid == request.auth.uid && incoming().isVerified == false && incoming().isFeatured == false));
       allow update: if isValidId(artistId) && isVerified() && isValidArtist(incoming())
-        && incoming().ownerUid == existing().ownerUid
+        && (isStaff() || incoming().ownerUid == existing().ownerUid)
         && incoming().createdAt == existing().createdAt
         && (
           isStaff() ||
-          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['stageName', 'handle', 'bio', 'avatarUrl', 'bannerUrl', 'communityId', 'communityName'])) ||
+          (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['stageName', 'handle', 'kind', 'bio', 'avatarUrl', 'bannerUrl', 'communityId', 'communityName', 'memberUids', 'isPublic'])) ||
           (incoming().diff(existing()).affectedKeys().hasOnly(['followerCount']))
         );
-      allow delete: if isValidId(artistId) && isAdmin();
+      allow delete: if isValidId(artistId) && isVerified() && (isStaff() || existing().ownerUid == request.auth.uid);
     }
 
     match /follows/{followId} {

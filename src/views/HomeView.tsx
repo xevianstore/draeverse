@@ -278,6 +278,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   const shortcuts: { id: NavRoute; label: string; icon: typeof Flame; grad: string }[] = [
     { id: 'feed', label: 'Diskusi', icon: MessagesSquare, grad: 'from-[#1D6B50] to-[#0B3024]' },
     { id: 'chat', label: 'Chat', icon: MessageCircle, grad: 'from-[#2ED18A] to-[#13985F]' },
+    { id: 'media', label: 'Video', icon: Play, grad: 'from-[#FF5A5F] to-[#D70015]' },
     { id: 'live', label: 'Live', icon: Radio, grad: 'from-[#FF5E57] to-[#E62920]' },
     { id: 'artists', label: 'Artis', icon: Crown, grad: 'from-[#2A8565] to-[#104634]' },
     { id: 'communities', label: 'Grup', icon: Users, grad: 'from-[#4CD964] to-[#23A645]' },
@@ -403,7 +404,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
       </section>
 
       {/* Glossy iOS 26 Squircle App Shortcuts */}
-      <section className="grid grid-cols-5 gap-2 sm:gap-4 max-w-xl">
+      <section className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4 max-w-2xl">
         {shortcuts.map((tile) => {
           const Icon = tile.icon;
           return (

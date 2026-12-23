@@ -99,6 +99,7 @@ export interface Artist {
   isFeatured: boolean;
   isPublic: boolean;
   followerCount: number;
+  memberUids?: string[];
   createdAt?: Timestamp;
 }
 

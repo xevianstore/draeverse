@@ -84,7 +84,7 @@ function AppContent() {
       {route === 'shorts' && <ShortsView initialVideoId={refId} onNavigate={handleNavigate} />}
       {route === 'live' && <LiveView initialStreamId={refId} onNavigate={handleNavigate} />}
       {route === 'artists' && <ArtistsView onNavigate={handleNavigate} />}
-      {route === 'media' && <MediaView />}
+      {route === 'media' && <MediaView onNavigate={handleNavigate} />}
       {route === 'notices' && <NoticesView />}
       {route === 'profile' && (
         <ProfileView

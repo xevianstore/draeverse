@@ -7,11 +7,11 @@ import {
   Crown,
   Film,
   Home,
-  Image as ImageIcon,
   Megaphone,
   Menu,
   MessageCircle,
   MessagesSquare,
+  PlayCircle,
   Radio,
   Search,
   Shield,
@@ -34,6 +34,7 @@ const PRIMARY_NAV: { id: NavRoute; label: string; icon: typeof Home }[] = [
   { id: 'home', label: 'Beranda', icon: Home },
   { id: 'feed', label: 'Diskusi', icon: MessagesSquare },
   { id: 'chat', label: 'Chat', icon: MessageCircle },
+  { id: 'media', label: 'Video', icon: PlayCircle },
   { id: 'shorts', label: 'Shorts', icon: Film },
   { id: 'live', label: 'Live', icon: Radio },
   { id: 'artists', label: 'Artis', icon: Crown },
@@ -41,17 +42,17 @@ const PRIMARY_NAV: { id: NavRoute; label: string; icon: typeof Home }[] = [
 
 const SECONDARY_NAV: { id: NavRoute; label: string; icon: typeof Home; grad: string }[] = [
   { id: 'discover', label: 'Cari & Jelajahi', icon: Compass, grad: 'from-[#29CF87] to-[#13985F]' },
+  { id: 'media', label: 'Video & Replay', icon: PlayCircle, grad: 'from-[#FF4D4F] to-[#D70015]' },
+  { id: 'shorts', label: 'Shorts', icon: Film, grad: 'from-[#FF7A45] to-[#E64A19]' },
   { id: 'live', label: 'Siaran Live', icon: Radio, grad: 'from-[#FF5E57] to-[#E62920]' },
   { id: 'artists', label: 'Artis & Grup', icon: Crown, grad: 'from-[#1D6B50] to-[#0B3024]' },
   { id: 'communities', label: 'Komunitas', icon: Users, grad: 'from-[#4CD964] to-[#23A645]' },
-  { id: 'media', label: 'Galeri Media', icon: ImageIcon, grad: 'from-[#36A2FF] to-[#0066E5]' },
   { id: 'notices', label: 'Pengumuman', icon: Megaphone, grad: 'from-[#FFB340] to-[#F07800]' },
 ];
 
 const DESKTOP_MORE_NAV: { id: NavRoute; label: string; icon: typeof Home }[] = [
   { id: 'discover', label: 'Jelajah', icon: Compass },
   { id: 'communities', label: 'Komunitas', icon: Users },
-  { id: 'media', label: 'Media', icon: ImageIcon },
   { id: 'notices', label: 'Pengumuman', icon: Megaphone },
   { id: 'profile', label: 'Profil', icon: User },
 ];
@@ -429,6 +430,9 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
               </button>
               <button onClick={() => handleNavClick('chat')} className="hover:text-[#0F3D2E] cursor-pointer">
                 Chat
+              </button>
+              <button onClick={() => handleNavClick('media')} className="hover:text-[#0F3D2E] cursor-pointer">
+                Video
               </button>
               <button onClick={() => handleNavClick('shorts')} className="hover:text-[#0F3D2E] cursor-pointer">
                 Shorts

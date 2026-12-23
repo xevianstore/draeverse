@@ -76,17 +76,36 @@ interface LiveRoomStageProps {
   onNavigate: (route: NavRoute) => void;
 }
 
+function SpeakingBars() {
+  return (
+    <span className="inline-flex items-end gap-[2px] h-3 shrink-0" aria-hidden="true">
+      <span className="w-[2.5px] rounded-full bg-[#22E08A] animate-pulse" style={{ height: '55%', animationDuration: '450ms' }} />
+      <span className="w-[2.5px] rounded-full bg-[#22E08A] animate-pulse" style={{ height: '100%', animationDuration: '360ms', animationDelay: '90ms' }} />
+      <span className="w-[2.5px] rounded-full bg-[#22E08A] animate-pulse" style={{ height: '65%', animationDuration: '520ms', animationDelay: '160ms' }} />
+    </span>
+  );
+}
+
 function MultiGuestGrid({
   layoutMode,
   isHost,
+  firestoreParticipants,
+  hostUid,
+  hostAvatar,
   onRemoveGuest,
 }: {
   layoutMode: LiveLayoutMode;
   isHost: boolean;
+  firestoreParticipants: LiveParticipant[];
+  hostUid: string;
+  hostAvatar?: string;
   onRemoveGuest: (uid: string) => void;
 }) {
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }]);
   const participants = useParticipants();
+
+  const participantMap = new Map(firestoreParticipants.map((p) => [p.userId, p]));
+  const liveKitParticipantMap = new Map(participants.map((p) => [p.identity, p]));
 
   const cameraTracks = tracks.slice(0, 4);
 
@@ -100,7 +119,7 @@ function MultiGuestGrid({
   if (participants.length === 0 && cameraTracks.length === 0) {
     return (
       <div className="w-full h-full flex items-center justify-center bg-[#0B1D16] text-white/85 p-6 text-center">
-        <p className="text-base font-semibold">Menunggu kamera host terhubung…</p>
+        <p className="text-base font-semibold">Menunggu peserta terhubung…</p>
       </div>
     );
   }
@@ -110,30 +129,72 @@ function MultiGuestGrid({
       {cameraTracks.map((trackRef, idx) => {
         const isTrioLead = layoutMode === 'trio3' && idx === 0;
         const identity = trackRef.participant.identity;
-        const label = trackRef.participant.name || identity;
+        const fsInfo = participantMap.get(identity);
+        const lkInfo = liveKitParticipantMap.get(identity) || trackRef.participant;
+        const label = fsInfo?.displayName || trackRef.participant.name || identity;
+        const avatarUrl =
+          fsInfo?.avatarUrl || (identity === hostUid ? hostAvatar : undefined) || '';
+        const isSpeaking = Boolean(lkInfo.isSpeaking);
+        const isMicMuted = !lkInfo.isMicrophoneEnabled;
+
         return (
           <div
             key={trackRef.participant.sid + (trackRef.source || '')}
-            className={`relative rounded-2xl overflow-hidden bg-[#102A20] border border-white/10 ${
-              isTrioLead ? 'col-span-2 min-h-[200px]' : 'min-h-[150px]'
-            }`}
+            className={`relative rounded-2xl overflow-hidden bg-gradient-to-br from-[#0F2A20] via-[#0B1D16] to-[#081510] transition-all duration-200 ${
+              isSpeaking
+                ? 'border-2 border-[#22E08A] shadow-[0_0_24px_rgba(34,224,138,0.45)]'
+                : 'border border-white/10'
+            } ${isTrioLead ? 'col-span-2 min-h-[200px]' : 'min-h-[150px]'}`}
           >
-            {trackRef.publication?.track ? (
+            {trackRef.publication && trackRef.publication.track && !trackRef.publication.isMuted ? (
               <VideoTrack trackRef={trackRef} className="w-full h-full object-cover" />
             ) : (
-              <div className="w-full h-full flex flex-col items-center justify-center text-white/75">
-                <CameraOff className="w-6 h-6 opacity-60 mb-2" />
-                <span className="text-xs font-semibold">{label}</span>
+              <div className="w-full h-full flex items-center justify-center relative">
+                {isSpeaking && (
+                  <>
+                    <span
+                      className="absolute w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-[#22E08A]/22 animate-ping"
+                      style={{ animationDuration: '1.6s' }}
+                    />
+                    <span className="absolute w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-[#22E08A]/30 blur-xl" />
+                  </>
+                )}
+                <div
+                  className={`relative z-10 rounded-full p-1 transition-all duration-200 ${
+                    isSpeaking
+                      ? 'ring-4 ring-[#22E08A] shadow-[0_0_36px_rgba(34,224,138,0.75)] scale-105'
+                      : 'ring-2 ring-white/20 shadow-xl'
+                  }`}
+                >
+                  <SafeImage
+                    src={avatarUrl}
+                    alt={label}
+                    fallbackTitle={label}
+                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-full object-cover bg-[#133829]"
+                  />
+                </div>
               </div>
             )}
-            <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between">
-              <span className="text-xs text-white bg-black/55 backdrop-blur-sm px-2.5 py-1 rounded-full truncate max-w-[70%]">
-                {label}
+
+            <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 z-20">
+              <span
+                className={`inline-flex items-center gap-1.5 text-xs text-white backdrop-blur-md px-2.5 py-1 rounded-full truncate max-w-[75%] transition-colors ${
+                  isSpeaking
+                    ? 'bg-[#0A2C1E]/85 border border-[#22E08A]/70'
+                    : 'bg-black/55 border border-white/10'
+                }`}
+              >
+                {isSpeaking ? (
+                  <SpeakingBars />
+                ) : isMicMuted ? (
+                  <MicOff className="w-3 h-3 text-[#F87171] shrink-0" />
+                ) : null}
+                <span className="truncate font-medium">{label}</span>
               </span>
               {isHost && !trackRef.participant.isLocal && (
                 <button
                   onClick={() => onRemoveGuest(identity)}
-                  className="text-[11px] bg-[#DC2626] text-white px-2.5 py-1 rounded-full font-semibold cursor-pointer"
+                  className="text-[11px] bg-[#DC2626] text-white px-2.5 py-1 rounded-full font-semibold cursor-pointer shrink-0"
                 >
                   Keluarkan
                 </button>
@@ -675,6 +736,9 @@ export function LiveRoomStage({
                 <MultiGuestGrid
                   layoutMode={stream.layoutMode}
                   isHost={isHost}
+                  firestoreParticipants={participants}
+                  hostUid={stream.hostUid}
+                  hostAvatar={stream.hostAvatar}
                   onRemoveGuest={(uid) => void handleRemoveGuest(uid)}
                 />
                 <RoomAudioRenderer />

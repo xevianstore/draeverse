@@ -313,6 +313,23 @@ export function ShortsView({
       {/* Toolbar */}
       <div className="px-4 md:px-0 pt-2 md:pt-0 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {onNavigate && (
+            <div className="flex items-center gap-0.5 p-1 rounded-full bg-white/85 border border-[#E2EFE7] shadow-sm shrink-0">
+              <button
+                type="button"
+                onClick={() => onNavigate('media')}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#5F776D] hover:text-[#0E241C] cursor-pointer transition-colors"
+              >
+                Video
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1.5 rounded-full text-xs font-bold bg-[#0F3D2E] text-white cursor-default"
+              >
+                Shorts
+              </button>
+            </div>
+          )}
           <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#E2EFE7] shadow-sm shrink-0">
             <button
               onClick={() => setMode('forYou')}
