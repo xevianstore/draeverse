@@ -338,12 +338,18 @@ export interface PostReply {
   createdAt?: Timestamp;
 }
 
+export type ChatAccentColor = 'emerald' | 'forest' | 'ocean' | 'sunset' | 'violet' | 'rose' | 'slate';
+
 export interface ChatRoom {
   id: string;
   name: string;
   description: string;
   kind: 'public' | 'dm';
   topic?: string;
+  avatarUrl?: string;
+  bannerUrl?: string;
+  accentColor?: ChatAccentColor;
+  announcement?: string;
   participantUids?: string[];
   createdByUid: string;
   lastMessageText: string;

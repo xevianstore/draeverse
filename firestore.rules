@@ -390,11 +390,15 @@ service cloud.firestore {
 
     function isValidChatRoom(d) {
       return d.keys().hasAll(['name', 'description', 'kind', 'createdByUid', 'lastMessageText', 'lastMessageAt', 'createdAt'])
-        && d.keys().hasOnly(['name', 'description', 'kind', 'topic', 'participantUids', 'createdByUid', 'lastMessageText', 'lastMessageAt', 'createdAt'])
+        && d.keys().hasOnly(['name', 'description', 'kind', 'topic', 'avatarUrl', 'bannerUrl', 'accentColor', 'announcement', 'participantUids', 'createdByUid', 'lastMessageText', 'lastMessageAt', 'createdAt'])
         && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
         && d.description is string && d.description.size() <= 240
         && d.kind in ['public', 'dm']
         && isOptionalString(d, 'topic', 40)
+        && isOptionalString(d, 'avatarUrl', 600)
+        && isOptionalString(d, 'bannerUrl', 600)
+        && (!('accentColor' in d) || d.accentColor in ['emerald', 'forest', 'ocean', 'sunset', 'violet', 'rose', 'slate'])
+        && isOptionalString(d, 'announcement', 300)
         && (!('participantUids' in d) || isBoundedStringArray(d.participantUids, 2))
         && d.createdByUid is string && isValidId(d.createdByUid)
         && d.lastMessageText is string && d.lastMessageText.size() <= 200
@@ -816,7 +820,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && incoming().lastMessageAt == request.time
         && (
-          (incoming().kind == 'public' && isStaff()) ||
+          (incoming().kind == 'public' && isVerified()) ||
           (incoming().kind == 'dm' && incoming().participantUids is list && incoming().participantUids.size() == 2 && request.auth.uid in incoming().participantUids)
         );
       allow update: if isValidId(roomId) && isVerified() && isValidChatRoom(incoming())
@@ -825,10 +829,11 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && (
           isStaff() ||
+          (existing().createdByUid == request.auth.uid && existing().kind == 'public') ||
           ((existing().kind == 'public' || (existing().participantUids is list && request.auth.uid in existing().participantUids))
             && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageText', 'lastMessageAt']))
         );
-      allow delete: if isValidId(roomId) && isAdmin();
+      allow delete: if isValidId(roomId) && isVerified() && (isStaff() || (existing().kind == 'public' && existing().createdByUid == request.auth.uid));
 
       match /messages/{messageId} {
         allow get: if isValidId(roomId) && isValidId(messageId) && canAccessChatRoom(roomId);

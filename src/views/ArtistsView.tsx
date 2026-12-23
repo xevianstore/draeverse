@@ -266,6 +266,24 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
     }
   };
 
+  const FAKE_SEED_IDS = ['lyra-valen', 'veridian-ensemble'];
+  const fakeSeedArtists = isStaff ? artists.filter((a) => FAKE_SEED_IDS.includes(a.id)) : [];
+
+  const handleDeleteFakeSeeds = async () => {
+    if (!user || !isStaff || fakeSeedArtists.length === 0) return;
+    setDeletingId('bulk-fake');
+    try {
+      await Promise.all(fakeSeedArtists.map((a) => deleteDoc(doc(db, 'artists', a.id))));
+      showToast('Data artis/grup bawaan berhasil dihapus.', 'success');
+      await loadData();
+    } catch (err) {
+      console.error('Cleanup fake artists error:', err);
+      showToast(err instanceof Error ? err.message : 'Gagal menghapus data palsu.', 'error');
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   const handleFollow = async (artist: Artist) => {
     if (!user) {
       await signIn();
@@ -304,13 +322,25 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
               Tambahkan artis solo atau grup secara manual dan hubungkan langsung dengan akun member.
             </p>
           </div>
-          <button
-            onClick={() => void openCreateModal()}
-            className="rpg-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs shrink-0 self-start sm:self-auto cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            Tambah Artis / Grup
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+            {fakeSeedArtists.length > 0 && (
+              <button
+                onClick={() => void handleDeleteFakeSeeds()}
+                disabled={deletingId === 'bulk-fake'}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#FF3B30]/12 text-[#D70015] hover:bg-[#FF3B30]/20 text-xs font-semibold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deletingId === 'bulk-fake' ? 'Menghapus...' : `Hapus ${fakeSeedArtists.length} Data Palsu`}
+              </button>
+            )}
+            <button
+              onClick={() => void openCreateModal()}
+              className="rpg-btn-primary inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Tambah Artis / Grup
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -600,7 +630,7 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
                       if (!editing && !handle) setHandle(slugHandle(e.target.value));
                     }}
                     maxLength={80}
-                    placeholder={kind === 'group' ? 'Contoh: VELOURA' : 'Contoh: Arya'}
+                    placeholder={kind === 'group' ? 'Masukkan nama grup' : 'Masukkan nama panggung'}
                     className="rpg-input w-full px-3.5 py-2.5 text-sm"
                   />
                 </div>
@@ -611,7 +641,7 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
                     value={handle}
                     onChange={(e) => setHandle(slugHandle(e.target.value))}
                     maxLength={40}
-                    placeholder="veloura.official"
+                    placeholder="nama.handle"
                     className="rpg-input w-full px-3.5 py-2.5 text-sm font-mono"
                   />
                 </div>

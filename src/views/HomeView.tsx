@@ -267,7 +267,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   };
 
   const activeSlide = HERO_SLIDES[slideIdx];
-  const needsSeed = !loading && (artists.length === 0 || rooms.length === 0 || posts.length === 0);
+  const needsSeed = !loading && (rooms.length === 0 || posts.length === 0);
   const firstName = (profile?.displayName || user?.displayName || '').split(' ')[0];
   const todayLabel = new Date().toLocaleDateString('id-ID', {
     weekday: 'long',
