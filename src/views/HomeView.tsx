@@ -323,6 +323,81 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         </button>
       </section>
 
+      {/* Social Stories / Live / Artist Avatar Strip */}
+      <section className="flex items-start gap-3.5 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0">
+        <button
+          type="button"
+          onClick={() => onNavigate('shorts')}
+          className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] group cursor-pointer active:scale-95 transition-transform"
+        >
+          <div className="relative p-[2.5px] rounded-full bg-gradient-to-tr from-[#0F3D2E] via-[#18A96A] to-[#6EE7B7]">
+            <div className="p-[2px] rounded-full bg-white">
+              <SafeImage
+                src={profile?.avatarUrl || user?.photoURL || DRAEVERSE_LOGO}
+                alt="Shorts"
+                fallbackTitle={profile?.displayName || 'D'}
+                className="w-[56px] h-[56px] rounded-full object-cover"
+              />
+            </div>
+            <span className="absolute -bottom-0.5 -right-0.5 w-5 h-5 rounded-full bg-[#18A96A] text-white text-xs font-bold flex items-center justify-center ring-2 ring-white shadow-xs">
+              +
+            </span>
+          </div>
+          <span className="text-[11px] font-medium text-[#111815] truncate w-full text-center">
+            Upload
+          </span>
+        </button>
+
+        {liveStreams.slice(0, 4).map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onNavigate('live', s.id)}
+            className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] cursor-pointer active:scale-95 transition-transform"
+          >
+            <div className="relative p-[2.5px] rounded-full bg-gradient-to-tr from-[#FF3B30] via-[#FF7A45] to-[#FFD666]">
+              <div className="p-[2px] rounded-full bg-white">
+                <SafeImage
+                  src={s.hostAvatar || s.coverUrl}
+                  alt={s.hostName}
+                  fallbackTitle={s.hostName}
+                  className="w-[56px] h-[56px] rounded-full object-cover"
+                />
+              </div>
+              <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-[#FF3B30] text-[8.5px] font-extrabold text-white tracking-wide ring-2 ring-white">
+                LIVE
+              </span>
+            </div>
+            <span className="text-[11px] font-semibold text-[#111815] truncate w-full text-center">
+              {s.hostName}
+            </span>
+          </button>
+        ))}
+
+        {artists.slice(0, 6).map((artist) => (
+          <button
+            key={artist.id}
+            type="button"
+            onClick={() => onNavigate('profile', artist.ownerUid)}
+            className="flex flex-col items-center gap-1.5 shrink-0 w-[68px] cursor-pointer active:scale-95 transition-transform"
+          >
+            <div className="p-[2.5px] rounded-full bg-gradient-to-tr from-[#18A96A]/75 via-[#2DD4BF]/70 to-[#0F3D2E]/75">
+              <div className="p-[2px] rounded-full bg-white">
+                <SafeImage
+                  src={artist.avatarUrl}
+                  alt={artist.stageName}
+                  fallbackTitle={artist.stageName}
+                  className="w-[56px] h-[56px] rounded-full object-cover"
+                />
+              </div>
+            </div>
+            <span className="text-[11px] font-medium text-[#111815] truncate w-full text-center">
+              {artist.stageName}
+            </span>
+          </button>
+        ))}
+      </section>
+
       {/* iOS 26 App Store "Today" Featured Card */}
       <section className="space-y-3">
         <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0A261C] via-[#13533D] to-[#1FAF74] p-6 sm:p-8 border border-white/25 shadow-[inset_0_1.5px_1px_rgba(255,255,255,0.34),0_18px_44px_rgba(11,42,31,0.22)]">
@@ -403,6 +478,95 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         </div>
       </section>
 
+      {/* Shorts Langsung di Bawah Beranda Utama */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="text-[20px] font-bold text-[#111815] tracking-[-0.025em]">
+            Shorts
+          </h2>
+          <button
+            onClick={() => onNavigate('shorts')}
+            className="text-[14px] font-medium text-[#18A96A] inline-flex items-center hover:opacity-75 cursor-pointer"
+          >
+            Semua
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:overflow-visible">
+          {loading ? (
+            Array.from({ length: 4 }).map((_, i) => (
+              <div
+                key={i}
+                className="shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none aspect-[3/4] rounded-[22px] fx-shimmer"
+              />
+            ))
+          ) : shorts.length > 0 ? (
+            shorts.slice(0, 4).map((video) => (
+              <button
+                key={video.id}
+                onClick={() => onNavigate('shorts', video.id)}
+                className="text-left shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none space-y-2 card-interactive cursor-pointer group"
+              >
+                <div className="relative aspect-[3/4] rounded-[22px] overflow-hidden bg-[#10261E] shadow-[0_10px_24px_rgba(0,0,0,0.1)]">
+                  {video.thumbnailUrl ? (
+                    <img
+                      src={video.thumbnailUrl}
+                      alt={video.title}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                    />
+                  ) : (
+                    <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15" />
+                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                    <SafeImage
+                      src={video.creatorAvatar}
+                      alt={video.creatorName}
+                      fallbackTitle={video.creatorName}
+                      className="w-6 h-6 rounded-full object-cover ring-1 ring-white/75"
+                    />
+                  </div>
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-mono tabular-nums text-white font-semibold">
+                    {formatDuration(video.durationSec || 0)}
+                  </span>
+                  <div className="absolute inset-x-2.5 bottom-2.5 text-white space-y-0.5">
+                    <p className="text-[13px] font-bold truncate drop-shadow">{video.title}</p>
+                    <div className="flex items-center justify-between text-[11px] text-white/85 tabular-nums">
+                      <span className="truncate">@{video.creatorHandle}</span>
+                      <span className="inline-flex items-center gap-1 font-semibold shrink-0 ml-2">
+                        <Play className="w-3 h-3 fill-current" />
+                        {formatCount(video.likesCount)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+            ))
+          ) : (
+            (
+              [
+                ['short', 'Upload Short', 'Video Vertikal', 'shorts'],
+                ['live', 'Live Studio', 'Multi-Guest', 'live'],
+                ['gold', 'Video Hub', 'YouTube & MP4', 'media'],
+                ['botanical', 'Ruang Chat', 'Grup & DM', 'chat'],
+              ] as const
+            ).map(([kind, title, sub, target]) => (
+              <button
+                key={title}
+                onClick={() => onNavigate(target)}
+                className="text-left shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none space-y-2 card-interactive cursor-pointer"
+              >
+                <div className="relative aspect-[3/4] rounded-[22px] overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.08)]">
+                  <RpgArtCard kind={kind} title={title} subtitle={sub} className="w-full h-full" />
+                </div>
+              </button>
+            ))
+          )}
+        </div>
+      </section>
+
       {/* Glossy iOS 26 Squircle App Shortcuts */}
       <section className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4 max-w-2xl">
         {shortcuts.map((tile) => {
@@ -424,89 +588,6 @@ export function HomeView({ onNavigate }: HomeViewProps) {
             </button>
           );
         })}
-      </section>
-
-      {/* Shorts Shelf (Apple TV / Music Horizontal Shelf) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-[20px] font-bold text-[#111815] tracking-[-0.025em]">
-            Shorts Pilihan
-          </h2>
-          <button
-            onClick={() => onNavigate('shorts')}
-            className="text-[14px] font-medium text-[#18A96A] inline-flex items-center hover:opacity-75 cursor-pointer"
-          >
-            Semua
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:overflow-visible">
-          {loading ? (
-            Array.from({ length: 4 }).map((_, i) => (
-              <div
-                key={i}
-                className="shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none aspect-[3/4] rounded-[18px] fx-shimmer"
-              />
-            ))
-          ) : shorts.length > 0 ? (
-            shorts.slice(0, 4).map((video) => (
-              <button
-                key={video.id}
-                onClick={() => onNavigate('shorts', video.id)}
-                className="text-left shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none space-y-2 card-interactive cursor-pointer group"
-              >
-                <div className="relative aspect-[3/4] rounded-[18px] overflow-hidden bg-[#10261E] shadow-[0_6px_18px_rgba(0,0,0,0.08)]">
-                  {video.thumbnailUrl ? (
-                    <img
-                      src={video.thumbnailUrl}
-                      alt={video.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                    />
-                  ) : (
-                    <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
-                  )}
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
-                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-mono tabular-nums text-white font-semibold">
-                    {formatDuration(video.durationSec || 0)}
-                  </span>
-                  <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 text-[11px] font-semibold text-white drop-shadow tabular-nums">
-                    <Play className="w-3 h-3 fill-current" />
-                    {formatCount(video.likesCount)}
-                  </span>
-                </div>
-                <div className="px-0.5">
-                  <p className="text-[14px] font-semibold text-[#111815] truncate">{video.title}</p>
-                  <p className="text-[12px] text-[#636B67] truncate">@{video.creatorHandle}</p>
-                </div>
-              </button>
-            ))
-          ) : (
-            (
-              [
-                ['short', 'Cover Vokal', 'Shorts', 'shorts'],
-                ['live', 'Live Studio', 'Multi-Guest', 'live'],
-                ['gold', 'Diskusi Fans', 'Terbaru', 'feed'],
-                ['botanical', 'Ruang Chat', 'Publik & DM', 'chat'],
-              ] as const
-            ).map(([kind, title, sub, target]) => (
-              <button
-                key={title}
-                onClick={() => onNavigate(target)}
-                className="text-left shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none space-y-2 card-interactive cursor-pointer"
-              >
-                <div className="relative aspect-[4/3] rounded-[18px] overflow-hidden">
-                  <RpgArtCard kind={kind} title={title} subtitle={sub} className="w-full h-full" />
-                </div>
-                <div className="px-0.5">
-                  <p className="text-[14px] font-semibold text-[#111815] truncate">{title}</p>
-                  <p className="text-[12px] text-[#636B67] truncate">{sub}</p>
-                </div>
-              </button>
-            ))
-          )}
-        </div>
       </section>
 
       {/* iOS Inset Grouped Sections */}

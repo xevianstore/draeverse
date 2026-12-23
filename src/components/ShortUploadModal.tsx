@@ -1,10 +1,20 @@
 import { useRef, useState } from 'react';
 import { addDoc, collection, serverTimestamp } from 'firebase/firestore';
-import { Cloud, Link2, Music, Upload, Video, X } from 'lucide-react';
-import { RpgPanel } from './RpgUi';
+import {
+  ChevronLeft,
+  Cloud,
+  Eye,
+  Hash,
+  Image as ImageIcon,
+  Link2,
+  Music,
+  Plus,
+  Tag,
+  Upload,
+  X,
+} from 'lucide-react';
 import { useToast } from './Toast';
 import { useAuth } from '../context/AuthContext';
-import { BRAND_INFO } from '../lib/assets';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   getCloudinarySettings,
@@ -40,6 +50,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
   const [visibility, setVisibility] = useState<'public' | 'community' | 'private'>('public');
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const videoProbeRef = useRef<HTMLVideoElement | null>(null);
 
   const maxDuration = platformConfig.maxShortDurationSec || LIMITS.DEFAULT_SHORT_DURATION_SEC;
@@ -68,6 +79,14 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
     probe.src = URL.createObjectURL(file);
   };
 
+  const handleClearMedia = () => {
+    setVideoFile(null);
+    setVideoPreview('');
+    setVideoUrlInput('');
+    setDurationSec(0);
+    setError('');
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) {
@@ -94,7 +113,7 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
       }
     } else {
       if (!isValidHttpUrl(videoUrlInput)) {
-        setError('Masukkan link video valid yang diawali https:// (misal link .mp4 / .webm / Cloudinary).');
+        setError('Masukkan link video valid yang diawali https:// (.mp4 / .webm).');
         return;
       }
       if (thumbUrlInput.trim() && !isValidHttpUrl(thumbUrlInput)) {
@@ -175,270 +194,255 @@ export function ShortUploadModal({ onClose, onUploaded }: ShortUploadModalProps)
     }
   };
 
-  const activePreview = mode === 'cloudinary' ? videoPreview : isValidHttpUrl(videoUrlInput) ? videoUrlInput.trim() : '';
+  const activePreview =
+    mode === 'cloudinary' ? videoPreview : isValidHttpUrl(videoUrlInput) ? videoUrlInput.trim() : '';
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <RpgPanel variant="gold" className="w-full max-w-3xl overflow-hidden shadow-2xl my-auto">
-        <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
-          <div>
-            <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">Unggah Video Shorts</h2>
-            <p className="text-xs text-[#5F776D]">
-              {BRAND_INFO.parentCompany} · Gratis tanpa Firebase Storage · Maks {maxDuration} detik
-            </p>
-          </div>
+    <div className="fixed inset-0 z-[75] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div className="w-full sm:max-w-lg h-[96dvh] sm:h-auto sm:max-h-[92vh] bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl flex flex-col overflow-hidden fx-sheet-enter">
+        {/* Clean TikTok / Reference Top Header */}
+        <div className="px-4 py-3.5 flex items-center gap-3 border-b border-black/6 shrink-0">
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
-            aria-label="Tutup dialog"
+            className="w-9 h-9 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#0D1612] flex items-center justify-center cursor-pointer transition-colors"
+            aria-label="Kembali"
           >
-            <X className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5" />
           </button>
-        </div>
-
-        {/* Toggle Mode Gratis */}
-        <div className="px-6 pt-4 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('url');
-              setError('');
-            }}
-            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-              mode === 'url'
-                ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
-                : 'bg-[#F4FAF6] text-[#5F776D] border-[#DCECE3] hover:text-[#0E241C]'
-            }`}
-          >
-            <Link2 className="w-3.5 h-3.5" />
-            Link URL Video
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('cloudinary');
-              setError('');
-            }}
-            className={`px-4 py-2 rounded-full text-xs font-semibold inline-flex items-center gap-1.5 border transition-colors cursor-pointer ${
-              mode === 'cloudinary'
-                ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
-                : 'bg-[#F4FAF6] text-[#5F776D] border-[#DCECE3] hover:text-[#0E241C]'
-            }`}
-          >
-            <Cloud className="w-3.5 h-3.5" />
-            Upload File (Cloudinary)
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="p-6 grid grid-cols-1 md:grid-cols-12 gap-6">
-          {/* Kolom Preview */}
-          <div className="md:col-span-5 space-y-3">
-            {mode === 'cloudinary' ? (
-              <label className="block aspect-[9/16] max-h-[380px] mx-auto rounded-3xl border-2 border-dashed border-[#B7DFC9] bg-[#E6F4EC] overflow-hidden relative cursor-pointer hover:border-[#22B976] transition-colors">
-                {videoPreview ? (
-                  <video
-                    ref={videoProbeRef}
-                    src={videoPreview}
-                    controls
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-[#5F776D]">
-                    <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center mb-3">
-                      <Upload className="w-5 h-5 text-[#0F3D2E]" />
-                    </div>
-                    <p className="text-xs font-semibold text-[#0E241C]">Pilih MP4 atau WebM</p>
-                    <p className="text-[11px] mt-1">
-                      {cloudinary.configured
-                        ? `Terhubung ke Cloudinary (${cloudinary.cloudName})`
-                        : 'Atur Cloudinary di Panel Admin terlebih dahulu'}
-                    </p>
-                  </div>
-                )}
-                <input
-                  type="file"
-                  accept="video/mp4,video/webm"
-                  onChange={(e) => handleSelectVideo(e.target.files?.[0] || null)}
-                  className="hidden"
-                />
-              </label>
-            ) : (
-              <div className="aspect-[9/16] max-h-[380px] mx-auto rounded-3xl border border-[#DCECE3] bg-[#E6F4EC] overflow-hidden flex items-center justify-center">
-                {activePreview ? (
-                  <video
-                    src={activePreview}
-                    controls
-                    muted
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="p-5 text-center text-xs text-[#5F776D] space-y-2">
-                    <Video className="w-8 h-8 text-[#0F3D2E]/45 mx-auto" />
-                    <p>Tempel link video langsung (.mp4 / .webm) di sebelah kanan untuk melihat preview.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {mode === 'cloudinary' && durationSec > 0 && (
-              <p className={`text-xs text-center font-mono tabular-nums ${durationSec > maxDuration ? 'text-[#B91C1C]' : 'text-[#0F3D2E]'}`}>
-                Durasi: {durationSec}d / {maxDuration}d maks
-              </p>
-            )}
+          <h2 className="text-[17px] font-bold text-[#0D1612] flex-1">Buat Short</h2>
+          <div className="flex items-center gap-1 p-0.5 rounded-full bg-[#F4F5F7]">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('cloudinary');
+                setError('');
+              }}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                mode === 'cloudinary' ? 'bg-white text-[#0D1612] shadow-xs' : 'text-[#6B7280]'
+              }`}
+            >
+              <Cloud className="w-3 h-3" /> File
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('url');
+                setError('');
+              }}
+              className={`px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                mode === 'url' ? 'bg-white text-[#0D1612] shadow-xs' : 'text-[#6B7280]'
+              }`}
+            >
+              <Link2 className="w-3 h-3" /> Link
+            </button>
           </div>
+        </div>
 
-          {/* Kolom Metadata */}
-          <div className="md:col-span-7 space-y-3.5">
-            {mode === 'url' && (
-              <div>
-                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
-                  Link URL Video (.mp4 / .webm)
-                </label>
+        {/* Scrollable Content */}
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          {/* Large Rounded Media Preview Card (matches image_1233474a) */}
+          <div className="relative rounded-[24px] overflow-hidden bg-[#F4F5F7] h-[230px] sm:h-[250px]">
+            {activePreview ? (
+              <>
+                <video
+                  ref={videoProbeRef}
+                  src={activePreview}
+                  controls
+                  muted
+                  playsInline
+                  className="w-full h-full object-cover bg-black"
+                />
+                <button
+                  type="button"
+                  onClick={handleClearMedia}
+                  className="absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-black/75 text-white flex items-center justify-center shadow-md cursor-pointer hover:bg-black"
+                  aria-label="Hapus media"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+                {mode === 'cloudinary' && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/88 backdrop-blur-md text-[#0D1612] text-xs font-bold shadow-md cursor-pointer hover:bg-white"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Ganti
+                  </button>
+                )}
+              </>
+            ) : mode === 'cloudinary' ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full h-full flex flex-col items-center justify-center text-center p-6 cursor-pointer hover:bg-[#ECEEF2] transition-colors"
+              >
+                <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center mb-3">
+                  <Upload className="w-5 h-5 text-[#0D1612]" />
+                </div>
+                <p className="text-[14px] font-bold text-[#0D1612]">Pilih video vertikal (MP4 / WebM)</p>
+                <p className="text-[12px] text-[#6B7280] mt-1">
+                  Maksimal {maxDuration} detik
+                  {cloudinary.configured ? '' : ' · Atur Cloudinary di Admin'}
+                </p>
+              </button>
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 space-y-2.5">
+                <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center">
+                  <Link2 className="w-5 h-5 text-[#0D1612]" />
+                </div>
+                <p className="text-[13.5px] font-bold text-[#0D1612]">Tempel Link Video MP4 / WebM</p>
                 <input
                   required
                   value={videoUrlInput}
                   onChange={(e) => setVideoUrlInput(e.target.value)}
-                  placeholder="https://res.cloudinary.com/.../video.mp4"
-                  className="rpg-input w-full px-3.5 py-2 text-xs font-mono"
+                  placeholder="https://.../video.mp4"
+                  className="w-full max-w-sm px-4 py-2.5 rounded-2xl bg-white border border-black/10 text-xs font-mono text-[#0D1612] outline-none focus:border-[#0D1612]"
                 />
               </div>
             )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="video/mp4,video/webm"
+              onChange={(e) => handleSelectVideo(e.target.files?.[0] || null)}
+              className="hidden"
+            />
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Judul</label>
-              <input
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                maxLength={LIMITS.TITLE_MAX}
-                placeholder="Latihan akustik malam ini"
-                className="rpg-input w-full px-3.5 py-2 text-sm"
-              />
+          {mode === 'cloudinary' && durationSec > 0 && (
+            <p className={`text-[11.5px] font-semibold tabular-nums text-center ${durationSec > maxDuration ? 'text-[#D70015]' : 'text-[#18A96A]'}`}>
+              Durasi terdeteksi: {durationSec}d / {maxDuration}d maks
+            </p>
+          )}
+
+          {/* Title */}
+          <div className="space-y-1.5">
+            <label className="text-[13px] font-semibold text-[#0D1612]">Judul</label>
+            <input
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={LIMITS.TITLE_MAX}
+              placeholder="Tulis judul singkat yang menarik..."
+              className="w-full px-4 py-3 rounded-2xl bg-[#F4F5F7] text-[14px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none focus:ring-2 focus:ring-[#0D1612]/15"
+            />
+          </div>
+
+          {/* Caption Box (matches clean gray box in reference) */}
+          <div className="space-y-1.5">
+            <label className="text-[13px] font-semibold text-[#0D1612]">Ada cerita apa di video ini?</label>
+            <textarea
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+              maxLength={LIMITS.CAPTION_MAX}
+              rows={3}
+              placeholder="Tulis deskripsi atau momen di balik video ini..."
+              className="w-full px-4 py-3 rounded-2xl bg-[#F4F5F7] text-[14px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none resize-none focus:ring-2 focus:ring-[#0D1612]/15"
+            />
+          </div>
+
+          {/* Clean TikTok-Style Option Rows */}
+          <div className="space-y-2.5">
+            <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+              <Tag className="w-4 h-4 text-[#4B5563] shrink-0" />
+              <span className="text-[13px] font-medium text-[#4B5563] w-24 shrink-0">Kategori</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as ShortCategory)}
+                className="flex-1 bg-transparent text-[13.5px] font-semibold text-[#0D1612] outline-none cursor-pointer"
+              >
+                {SHORT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>{c}</option>
+                ))}
+              </select>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Caption</label>
-              <textarea
-                value={caption}
-                onChange={(e) => setCaption(e.target.value)}
-                maxLength={LIMITS.CAPTION_MAX}
-                rows={2}
-                placeholder="Ceritakan momen singkat di balik video ini..."
-                className="rpg-input w-full px-3.5 py-2 text-sm"
-              />
+
+            <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+              <Eye className="w-4 h-4 text-[#4B5563] shrink-0" />
+              <span className="text-[13px] font-medium text-[#4B5563] w-24 shrink-0">Siapa lihat?</span>
+              <select
+                value={visibility}
+                onChange={(e) => setVisibility(e.target.value as 'public' | 'community' | 'private')}
+                className="flex-1 bg-transparent text-[13.5px] font-semibold text-[#0D1612] outline-none cursor-pointer"
+              >
+                <option value="public">Semua orang (Publik)</option>
+                <option value="community">Khusus Komunitas</option>
+                <option value="private">Hanya Saya (Privat)</option>
+              </select>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Kategori</label>
-                <select
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value as ShortCategory)}
-                  className="rpg-input w-full px-3 py-2 text-sm"
-                >
-                  {SHORT_CATEGORIES.map((c) => (
-                    <option key={c} value={c}>{c}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">Visibilitas</label>
-                <select
-                  value={visibility}
-                  onChange={(e) => setVisibility(e.target.value as 'public' | 'community' | 'private')}
-                  className="rpg-input w-full px-3 py-2 text-sm"
-                >
-                  <option value="public">Publik</option>
-                  <option value="community">Khusus Komunitas</option>
-                  <option value="private">Privat</option>
-                </select>
-              </div>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
-                Hashtag (pisahkan dengan spasi atau koma)
-              </label>
+
+            <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+              <Hash className="w-4 h-4 text-[#4B5563] shrink-0" />
               <input
                 value={hashtagsRaw}
                 onChange={(e) => setHashtagsRaw(e.target.value)}
-                placeholder="#vocalcover #draeverse #draevensent"
-                className="rpg-input w-full px-3.5 py-2 text-sm"
+                placeholder="Tambah hashtag (#musik #dance)"
+                className="flex-1 bg-transparent text-[13.5px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none"
               />
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1 inline-flex items-center gap-1">
-                  <Music className="w-3 h-3" /> Judul Audio
-                </label>
-                <input
-                  value={musicTitle}
-                  onChange={(e) => setMusicTitle(e.target.value)}
-                  maxLength={120}
-                  placeholder="Suara Asli"
-                  className="rpg-input w-full px-3 py-2 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
-                  Thumbnail (opsional)
-                </label>
-                {mode === 'cloudinary' ? (
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
-                    className="w-full text-xs text-[#5F776D] file:mr-2 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:bg-[#E6F4EC] file:text-[#0F3D2E] file:font-semibold cursor-pointer"
-                  />
-                ) : (
-                  <input
-                    value={thumbUrlInput}
-                    onChange={(e) => setThumbUrlInput(e.target.value)}
-                    placeholder="https://...gambar.jpg"
-                    className="rpg-input w-full px-3 py-2 text-xs font-mono"
-                  />
-                )}
-              </div>
+
+            <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+              <Music className="w-4 h-4 text-[#4B5563] shrink-0" />
+              <input
+                value={musicTitle}
+                onChange={(e) => setMusicTitle(e.target.value)}
+                maxLength={120}
+                placeholder="Judul audio / musik (opsional)"
+                className="flex-1 bg-transparent text-[13.5px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none"
+              />
             </div>
 
-            {error && (
-              <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-2xl p-3">
-                {error}
-              </p>
-            )}
-
-            {progress !== null && (
-              <div className="space-y-1.5">
-                <div className="h-2 rounded-full bg-[#E6F4EC] overflow-hidden">
-                  <div
-                    className="h-full bg-gradient-to-r from-[#0F3D2E] to-[#22B976] transition-all duration-200"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-                <p className="text-xs text-[#0F3D2E] font-mono tabular-nums">Memproses {progress}%</p>
-              </div>
-            )}
-
-            <div className="flex items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={progress !== null || (mode === 'cloudinary' && durationSec > maxDuration)}
-                className="rpg-btn-primary inline-flex items-center gap-2 px-5 py-2.5 text-xs disabled:opacity-60 cursor-pointer"
-              >
-                <Video className="w-4 h-4" />
-                {progress !== null ? 'Menyimpan...' : 'Publikasikan'}
-              </button>
+            <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+              <ImageIcon className="w-4 h-4 text-[#4B5563] shrink-0" />
+              {mode === 'cloudinary' ? (
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
+                  className="flex-1 text-[12px] text-[#4B5563] file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-white file:text-[#0D1612] file:font-semibold cursor-pointer"
+                />
+              ) : (
+                <input
+                  value={thumbUrlInput}
+                  onChange={(e) => setThumbUrlInput(e.target.value)}
+                  placeholder="URL cover thumbnail (opsional)"
+                  className="flex-1 bg-transparent text-[12.5px] font-mono text-[#0D1612] placeholder:text-[#8E95A0] outline-none"
+                />
+              )}
             </div>
           </div>
+
+          {error && (
+            <p className="text-xs text-[#B91C1C] bg-[#FEF2F2] border border-[#FECACA] rounded-2xl p-3">
+              {error}
+            </p>
+          )}
+
+          {progress !== null && (
+            <div className="space-y-1.5">
+              <div className="h-2 rounded-full bg-[#F4F5F7] overflow-hidden">
+                <div
+                  className="h-full bg-[#0D1612] transition-all duration-200"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <p className="text-xs text-[#0D1612] font-semibold tabular-nums">Mengunggah {progress}%</p>
+            </div>
+          )}
+
+          {/* Full-width High-Contrast Bottom Publish Button (matches image_1233474a) */}
+          <div className="pt-2 pb-1">
+            <button
+              type="submit"
+              disabled={progress !== null || (mode === 'cloudinary' && durationSec > maxDuration)}
+              className="w-full h-[52px] rounded-full bg-[#0D1612] hover:bg-[#1B2B24] text-white text-[15px] font-bold shadow-lg active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {progress !== null ? 'Mempublikasikan...' : 'Publikasikan Short'}
+            </button>
+          </div>
         </form>
-      </RpgPanel>
+      </div>
     </div>
   );
 }

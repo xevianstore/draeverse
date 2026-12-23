@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import {
   ArrowLeft,
+  ChevronLeft,
   Eye,
   EyeOff,
   Film,
@@ -111,13 +112,27 @@ export function MediaView({
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFilePreview, setSelectedFilePreview] = useState('');
   const [selectedThumbFile, setSelectedThumbFile] = useState<File | null>(null);
   const [uploadPct, setUploadPct] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const watchTopRef = useRef<HTMLDivElement | null>(null);
+  const mediaFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const cloudSettings = getCloudinarySettings(platformConfig);
+
+  useEffect(() => {
+    if (!selectedFile) {
+      setSelectedFilePreview('');
+      return;
+    }
+    const url = URL.createObjectURL(selectedFile);
+    setSelectedFilePreview(url);
+    return () => {
+      URL.revokeObjectURL(url);
+    };
+  }, [selectedFile]);
 
   const load = async () => {
     setLoading(true);
@@ -816,205 +831,294 @@ export function MediaView({
         )}
       </section>
 
-      {/* Liquid Glass Upload / Add Video Modal */}
-      {uploadOpen && (
-        <div
-          className="fixed inset-0 z-[75] bg-black/32 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => !submitting && setUploadOpen(false)}
-        >
+      {/* TikTok-Style Clean White Upload / Add Video Sheet */}
+      {uploadOpen && (() => {
+        const previewYtId = extractYouTubeId(mediaUrl);
+        const linkPreviewValid = isValidHttpUrl(mediaUrl.trim());
+        const hasPreview =
+          inputMode === 'file'
+            ? Boolean(selectedFilePreview)
+            : Boolean(previewYtId || linkPreviewValid);
+
+        return (
           <div
-            onClick={(e) => e.stopPropagation()}
-            className="liquid-glass-sheet w-full max-w-lg rounded-[30px] p-6 space-y-5 max-h-[90vh] overflow-y-auto fx-enter"
+            className="fixed inset-0 z-[75] bg-black/45 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
+            onClick={() => !submitting && setUploadOpen(false)}
           >
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-bold text-[#0D1612]">Upload Video Baru</h2>
-                <p className="text-xs text-[#58665F]">Tempel link YouTube/MP4 atau unggah file langsung.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => !submitting && setUploadOpen(false)}
-                className="liquid-glass-circle w-8 h-8 rounded-full flex items-center justify-center text-[#4B5A53] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="ios-segmented grid grid-cols-2 p-1">
-                <button
-                  type="button"
-                  onClick={() => setInputMode('link')}
-                  className={`py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                    inputMode === 'link' ? 'ios-segmented-active' : 'text-[#58665F]'
-                  }`}
-                >
-                  <Link2 className="w-3.5 h-3.5" />
-                  Link YouTube / URL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setInputMode('file')}
-                  className={`py-2 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                    inputMode === 'file' ? 'ios-segmented-active' : 'text-[#58665F]'
-                  }`}
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  Upload File
-                </button>
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#0D1612]">Judul Video</label>
-                <input
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  maxLength={LIMITS.TITLE_MAX}
-                  placeholder="Contoh: Official MV, Stage Practice, Vlog"
-                  className="rpg-input w-full px-3.5 py-2.5 text-sm"
-                />
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {([
-                  ['video', 'Video'],
-                  ['replay', 'Replay'],
-                  ['image', 'Arsip Foto'],
-                ] as const).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setMediaType(key)}
-                    className={`py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-all ${
-                      mediaType === key
-                        ? 'bg-[#0F3D2E] text-white border-[#0F3D2E]'
-                        : 'bg-white/70 text-[#4B5A53] border-black/8'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {inputMode === 'link' ? (
-                <div className="space-y-1.5">
-                  <label className="text-xs font-semibold text-[#0D1612]">
-                    URL YouTube / MP4 / Gambar
-                  </label>
-                  <input
-                    required
-                    value={mediaUrl}
-                    onChange={(e) => setMediaUrl(e.target.value)}
-                    placeholder="https://youtube.com/watch?v=... atau https://.../video.mp4"
-                    className="rpg-input w-full px-3.5 py-2.5 text-xs font-mono"
-                  />
-                  {extractYouTubeId(mediaUrl) && (
-                    <div className="flex items-center gap-2 p-2 rounded-xl bg-[#FF3B30]/8 border border-[#FF3B30]/20 text-[11.5px] font-semibold text-[#B42318]">
-                      <Youtube className="w-4 h-4 shrink-0" />
-                      Link YouTube terdeteksi! Thumbnail otomatis dipakai.
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <label className="text-xs font-semibold text-[#0D1612]">
-                    Pilih File {mediaType === 'image' ? 'Gambar' : 'Video (MP4/WebM)'}
-                  </label>
-                  <input
-                    type="file"
-                    accept={mediaType === 'image' ? 'image/*' : 'video/*'}
-                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-                    className="rpg-input w-full px-3 py-2 text-xs"
-                  />
-                  {!cloudSettings.configured && (
-                    <p className="text-[11px] text-[#B45309]">
-                      Cloudinary belum diatur di Panel Admin. Gunakan tab Link YouTube / URL jika ingin langsung posting.
-                    </p>
-                  )}
-                  {submitting && uploadPct > 0 && (
-                    <div className="h-2 rounded-full bg-black/8 overflow-hidden">
-                      <div
-                        className="h-full bg-[#18A96A] transition-all"
-                        style={{ width: `${uploadPct}%` }}
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#0D1612]">
-                  Thumbnail Kustom (opsional)
-                </label>
-                <input
-                  value={thumbnailUrl}
-                  onChange={(e) => setThumbnailUrl(e.target.value)}
-                  placeholder="https://.../thumbnail.jpg"
-                  className="rpg-input w-full px-3.5 py-2 text-xs font-mono"
-                />
-                {cloudSettings.configured && (
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => setSelectedThumbFile(e.target.files?.[0] || null)}
-                    className="rpg-input w-full px-3 py-1.5 text-[11px]"
-                  />
-                )}
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#0D1612]">Deskripsi</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  maxLength={500}
-                  rows={3}
-                  placeholder="Tulis keterangan singkat tentang video ini..."
-                  className="rpg-input w-full px-3.5 py-2.5 text-sm resize-none"
-                />
-              </div>
-
-              <label className="flex items-center justify-between px-3.5 py-2.5 rounded-2xl bg-black/[0.03] cursor-pointer">
-                <span className="text-xs font-semibold text-[#0D1612]">Tampilkan untuk publik</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={isPublic}
-                  onClick={() => setIsPublic((v) => !v)}
-                  className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer ${
-                    isPublic ? 'bg-[#18A96A]' : 'bg-black/20'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
-                      isPublic ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
-              </label>
-
-              <div className="flex items-center justify-end gap-2.5 pt-1">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full sm:max-w-lg h-[96dvh] sm:h-auto sm:max-h-[92vh] bg-white rounded-t-[32px] sm:rounded-[32px] shadow-2xl flex flex-col overflow-hidden fx-sheet-enter"
+            >
+              {/* Clean Top Header */}
+              <div className="px-4 py-3.5 flex items-center gap-3 border-b border-black/6 shrink-0">
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => setUploadOpen(false)}
-                  className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer"
+                  className="w-9 h-9 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#0D1612] flex items-center justify-center cursor-pointer transition-colors"
+                  aria-label="Kembali"
                 >
-                  Batal
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="rpg-btn-primary px-5 py-2 text-xs cursor-pointer disabled:opacity-60"
-                >
-                  {submitting ? 'Mengunggah...' : 'Publikasikan'}
-                </button>
+                <h2 className="text-[17px] font-bold text-[#0D1612] flex-1">Upload Video</h2>
+                <div className="flex items-center gap-1 p-0.5 rounded-full bg-[#F4F5F7]">
+                  <button
+                    type="button"
+                    onClick={() => setInputMode('link')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      inputMode === 'link' ? 'bg-white text-[#0D1612] shadow-xs' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    <Link2 className="w-3 h-3" /> Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInputMode('file')}
+                    className={`px-3 py-1 rounded-full text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                      inputMode === 'file' ? 'bg-white text-[#0D1612] shadow-xs' : 'text-[#6B7280]'
+                    }`}
+                  >
+                    <Upload className="w-3 h-3" /> File
+                  </button>
+                </div>
               </div>
-            </form>
+
+              {/* Scrollable Sheet Body */}
+              <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+                {/* Large Rounded Top Media Preview Card */}
+                <div className="relative rounded-[24px] overflow-hidden bg-[#F4F5F7] h-[220px] sm:h-[240px]">
+                  {hasPreview ? (
+                    <>
+                      {inputMode === 'file' ? (
+                        mediaType === 'image' ? (
+                          <img
+                            src={selectedFilePreview}
+                            alt="Pratinjau"
+                            className="w-full h-full object-cover bg-black"
+                          />
+                        ) : (
+                          <video
+                            src={selectedFilePreview}
+                            controls
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover bg-black"
+                          />
+                        )
+                      ) : previewYtId ? (
+                        <div className="relative w-full h-full bg-black">
+                          <img
+                            src={
+                              isValidHttpUrl(thumbnailUrl.trim())
+                                ? thumbnailUrl.trim()
+                                : `https://i.ytimg.com/vi/${previewYtId}/hqdefault.jpg`
+                            }
+                            alt="Thumbnail YouTube"
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/25 flex items-center justify-center">
+                            <div className="px-3 py-1.5 rounded-full bg-[#FF3B30] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg">
+                              <Youtube className="w-4 h-4" /> YouTube Terdeteksi
+                            </div>
+                          </div>
+                        </div>
+                      ) : mediaType === 'image' ? (
+                        <img
+                          src={mediaUrl.trim()}
+                          alt="Pratinjau"
+                          className="w-full h-full object-cover bg-black"
+                        />
+                      ) : (
+                        <video
+                          src={mediaUrl.trim()}
+                          controls
+                          muted
+                          playsInline
+                          className="w-full h-full object-cover bg-black"
+                        />
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (inputMode === 'file') setSelectedFile(null);
+                          else setMediaUrl('');
+                        }}
+                        className="absolute top-2.5 left-2.5 w-8 h-8 rounded-full bg-black/75 text-white flex items-center justify-center shadow-md cursor-pointer hover:bg-black"
+                        aria-label="Hapus media"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+
+                      {inputMode === 'file' && (
+                        <button
+                          type="button"
+                          onClick={() => mediaFileInputRef.current?.click()}
+                          className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-white/88 backdrop-blur-md text-[#0D1612] text-xs font-bold shadow-md cursor-pointer hover:bg-white"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Ganti
+                        </button>
+                      )}
+                    </>
+                  ) : inputMode === 'file' ? (
+                    <button
+                      type="button"
+                      onClick={() => mediaFileInputRef.current?.click()}
+                      className="w-full h-full flex flex-col items-center justify-center text-center p-6 cursor-pointer hover:bg-[#ECEEF2] transition-colors"
+                    >
+                      <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center mb-3">
+                        <Upload className="w-5 h-5 text-[#0D1612]" />
+                      </div>
+                      <p className="text-[14px] font-bold text-[#0D1612]">
+                        Pilih file {mediaType === 'image' ? 'gambar' : 'video (MP4 / WebM)'}
+                      </p>
+                      <p className="text-[12px] text-[#6B7280] mt-1">
+                        {cloudSettings.configured
+                          ? 'Unggah langsung ke library komunitas'
+                          : 'Cloudinary belum diatur · Gunakan tab Link jika perlu'}
+                      </p>
+                    </button>
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center text-center p-6 space-y-2.5">
+                      <div className="w-12 h-12 rounded-2xl bg-white shadow-sm flex items-center justify-center">
+                        <Youtube className="w-5 h-5 text-[#FF3B30]" />
+                      </div>
+                      <p className="text-[13.5px] font-bold text-[#0D1612]">
+                        Tempel Link YouTube, MP4, atau Foto
+                      </p>
+                      <input
+                        required
+                        value={mediaUrl}
+                        onChange={(e) => setMediaUrl(e.target.value)}
+                        placeholder="https://youtube.com/watch?v=... atau https://.../video.mp4"
+                        className="w-full max-w-sm px-4 py-2.5 rounded-2xl bg-white border border-black/10 text-xs font-mono text-[#0D1612] outline-none focus:border-[#0D1612]"
+                      />
+                    </div>
+                  )}
+                  <input
+                    ref={mediaFileInputRef}
+                    type="file"
+                    accept={mediaType === 'image' ? 'image/*' : 'video/*'}
+                    onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Title Box */}
+                <div className="space-y-1.5">
+                  <label className="text-[13px] font-semibold text-[#0D1612]">Judul Video</label>
+                  <input
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    maxLength={LIMITS.TITLE_MAX}
+                    placeholder="Contoh: Official MV, Stage Practice, Vlog"
+                    className="w-full px-4 py-3 rounded-2xl bg-[#F4F5F7] text-[14px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none focus:ring-2 focus:ring-[#0D1612]/15"
+                  />
+                </div>
+
+                {/* Description Box */}
+                <div className="space-y-1.5">
+                  <label className="text-[13px] font-semibold text-[#0D1612]">Cerita / Deskripsi</label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    maxLength={500}
+                    rows={3}
+                    placeholder="Tulis keterangan singkat tentang video ini..."
+                    className="w-full px-4 py-3 rounded-2xl bg-[#F4F5F7] text-[14px] text-[#0D1612] placeholder:text-[#8E95A0] outline-none resize-none focus:ring-2 focus:ring-[#0D1612]/15"
+                  />
+                </div>
+
+                {/* Clean Icon Option Rows */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+                    <Film className="w-4 h-4 text-[#4B5563] shrink-0" />
+                    <span className="text-[13px] font-medium text-[#4B5563] w-24 shrink-0">Tipe Media</span>
+                    <select
+                      value={mediaType}
+                      onChange={(e) => setMediaType(e.target.value as 'video' | 'replay' | 'image')}
+                      className="flex-1 bg-transparent text-[13.5px] font-semibold text-[#0D1612] outline-none cursor-pointer"
+                    >
+                      <option value="video">Video</option>
+                      <option value="replay">Replay Live</option>
+                      <option value="image">Arsip Foto</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+                    <ImageIcon className="w-4 h-4 text-[#4B5563] shrink-0" />
+                    <input
+                      value={thumbnailUrl}
+                      onChange={(e) => setThumbnailUrl(e.target.value)}
+                      placeholder="URL thumbnail kustom (opsional)"
+                      className="flex-1 bg-transparent text-[12.5px] font-mono text-[#0D1612] placeholder:text-[#8E95A0] outline-none"
+                    />
+                  </div>
+
+                  {cloudSettings.configured && (
+                    <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#F4F5F7]">
+                      <Upload className="w-4 h-4 text-[#4B5563] shrink-0" />
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => setSelectedThumbFile(e.target.files?.[0] || null)}
+                        className="flex-1 text-[12px] text-[#4B5563] file:mr-2 file:py-1 file:px-3 file:rounded-full file:border-0 file:bg-white file:text-[#0D1612] file:font-semibold cursor-pointer"
+                      />
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-[#F4F5F7]">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Eye className="w-4 h-4 text-[#4B5563] shrink-0" />
+                      <span className="text-[13px] font-medium text-[#0D1612]">Tampilkan untuk publik</span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isPublic}
+                      onClick={() => setIsPublic((v) => !v)}
+                      className={`relative w-11 h-6 rounded-full transition-colors cursor-pointer shrink-0 ${
+                        isPublic ? 'bg-[#0D1612]' : 'bg-black/20'
+                      }`}
+                    >
+                      <span
+                        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${
+                          isPublic ? 'translate-x-5' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {submitting && uploadPct > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="h-2 rounded-full bg-[#F4F5F7] overflow-hidden">
+                      <div
+                        className="h-full bg-[#0D1612] transition-all duration-200"
+                        style={{ width: `${uploadPct}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-[#0D1612] font-semibold tabular-nums">
+                      Mengunggah {uploadPct}%
+                    </p>
+                  </div>
+                )}
+
+                <div className="pt-2 pb-1">
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    className="w-full h-[52px] rounded-full bg-[#0D1612] hover:bg-[#1B2B24] text-white text-[15px] font-bold shadow-lg active:scale-[0.98] transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    {submitting ? 'Mempublikasikan...' : 'Publikasikan Video'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

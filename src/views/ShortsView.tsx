@@ -16,11 +16,13 @@ import {
 } from 'firebase/firestore';
 import {
   Bookmark,
+  Camera,
   ChevronDown,
   ChevronUp,
   Flag,
   Heart,
   MessageCircle,
+  MoreHorizontal,
   Music,
   Pause,
   Play,
@@ -473,113 +475,132 @@ export function ShortsView({
                       <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
                     )}
 
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-60 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
 
-                    <button
-                      onClick={() => setMuted((m) => !m)}
-                      className="absolute top-3.5 right-3.5 w-9 h-9 rounded-full bg-black/45 backdrop-blur-md text-white flex items-center justify-center hover:bg-black/65 cursor-pointer"
-                      aria-label={muted ? 'Aktifkan suara' : 'Bisukan video'}
-                    >
-                      {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                    </button>
+                    {/* Top Floating Controls (Matches reference player) */}
+                    <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between gap-2 z-20">
+                      <button
+                        type="button"
+                        onClick={() => setMuted((m) => !m)}
+                        className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
+                        aria-label={muted ? 'Aktifkan suara' : 'Bisukan video'}
+                      >
+                        {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!user) void signIn();
+                          else setUploadOpen(true);
+                        }}
+                        className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
+                        aria-label="Buat Short baru"
+                      >
+                        <Camera className="w-4 h-4" />
+                      </button>
+                    </div>
 
                     {isPaused && (
                       <button
                         onClick={() => handleTogglePlay(video.id)}
-                        className="absolute inset-0 flex items-center justify-center bg-black/25 cursor-pointer"
+                        className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer z-10"
                         aria-label="Putar video"
                       >
-                        <div className="w-16 h-16 rounded-full bg-white/95 text-[#0F3D2E] flex items-center justify-center shadow-xl">
+                        <div className="w-16 h-16 rounded-full bg-white/92 backdrop-blur-md text-[#0D1612] flex items-center justify-center shadow-2xl">
                           <Play className="w-7 h-7 fill-current ml-1" />
                         </div>
                       </button>
                     )}
 
-                    {/* Right-side interaction rail */}
-                    <div className="absolute right-3 bottom-24 flex flex-col items-center gap-3 text-white">
+                    {/* Frosted Translucent Right Action Dock (Iconic social style) */}
+                    <div className="absolute right-3 bottom-20 z-20 flex flex-col items-center gap-3.5 px-2 py-3.5 rounded-[26px] bg-white/75 backdrop-blur-2xl border border-white/60 shadow-[0_12px_32px_rgba(0,0,0,0.22)] text-[#0D1612]">
                       <button
-                        onClick={() => handleTogglePlay(video.id)}
-                        className="w-10 h-10 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center hover:bg-black/65 cursor-pointer"
-                        aria-label={isPaused ? 'Putar' : 'Jeda'}
+                        onClick={() => setReportTarget(video)}
+                        className="w-8 h-8 rounded-full hover:bg-black/8 flex items-center justify-center text-[#0D1612]/80 cursor-pointer"
+                        aria-label="Opsi & Laporkan"
                       >
-                        {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+                        <MoreHorizontal className="w-5 h-5" />
                       </button>
 
                       <button
                         onClick={() => void handleToggleLike(video)}
-                        className="flex flex-col items-center gap-1 cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                       >
-                        <div
-                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors ${
-                            isLiked
-                              ? 'bg-[#DC2626] text-white'
-                              : 'bg-black/45 hover:bg-black/65 text-white'
+                        <Heart
+                          className={`w-6 h-6 transition-colors ${
+                            isLiked ? 'fill-[#FF3B30] text-[#FF3B30]' : 'text-[#0D1612]'
                           }`}
-                        >
-                          <Heart className={`w-5 h-5 ${isLiked ? 'fill-current' : ''}`} />
-                        </div>
-                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.likesCount)}</span>
+                        />
+                        <span className="text-[10.5px] font-bold tabular-nums">
+                          {formatCount(video.likesCount)}
+                        </span>
                       </button>
 
                       <button
                         onClick={() => setCommentTarget(video)}
-                        className="flex flex-col items-center gap-1 cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                       >
-                        <div className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm flex items-center justify-center">
-                          <MessageCircle className="w-5 h-5" />
-                        </div>
-                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.commentsCount)}</span>
-                      </button>
-
-                      <button
-                        onClick={() => void handleToggleBookmark(video)}
-                        className="flex flex-col items-center gap-1 cursor-pointer"
-                      >
-                        <div
-                          className={`w-11 h-11 rounded-full flex items-center justify-center backdrop-blur-sm transition-colors ${
-                            isSaved
-                              ? 'bg-[#22B976] text-white'
-                              : 'bg-black/45 hover:bg-black/65 text-white'
-                          }`}
-                        >
-                          <Bookmark className={`w-5 h-5 ${isSaved ? 'fill-current' : ''}`} />
-                        </div>
-                        <span className="text-[11px] font-mono tabular-nums drop-shadow">{formatCount(video.bookmarksCount)}</span>
+                        <MessageCircle className="w-6 h-6 text-[#0D1612]" />
+                        <span className="text-[10.5px] font-bold tabular-nums">
+                          {formatCount(video.commentsCount)}
+                        </span>
                       </button>
 
                       <button
                         onClick={() => void handleShare(video)}
-                        className="w-11 h-11 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-sm flex items-center justify-center cursor-pointer"
+                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                         aria-label="Bagikan video"
                       >
-                        <Share2 className="w-5 h-5" />
+                        <Send className="w-[22px] h-[22px] text-[#0D1612]" />
+                        <span className="text-[10px] font-bold">Bagikan</span>
                       </button>
 
                       <button
-                        onClick={() => setReportTarget(video)}
-                        className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm flex items-center justify-center opacity-80 hover:opacity-100 cursor-pointer"
-                        aria-label="Laporkan video"
+                        onClick={() => void handleToggleBookmark(video)}
+                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
                       >
-                        <Flag className="w-3.5 h-3.5" />
+                        <Bookmark
+                          className={`w-6 h-6 transition-colors ${
+                            isSaved ? 'fill-[#18A96A] text-[#18A96A]' : 'text-[#0D1612]'
+                          }`}
+                        />
+                        <span className="text-[10.5px] font-bold tabular-nums">
+                          {formatCount(video.bookmarksCount)}
+                        </span>
+                      </button>
+
+                      <button
+                        onClick={() => handleTogglePlay(video.id)}
+                        className="w-8 h-8 rounded-full bg-[#0D1612] text-white flex items-center justify-center shadow-sm cursor-pointer"
+                        aria-label={isPaused ? 'Putar' : 'Jeda'}
+                      >
+                        {isPaused ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
                       </button>
                     </div>
 
-                    {/* Bottom creator & caption info */}
-                    <div className="absolute left-4 right-16 bottom-4 text-white space-y-2">
+                    {/* Bottom Creator & Caption Overlay */}
+                    <div className="absolute left-3.5 right-[76px] bottom-20 z-20 text-white space-y-1.5">
                       <div className="flex items-center gap-2.5">
                         <button
                           type="button"
                           onClick={() => onNavigate?.('profile', video.creatorUid)}
-                          className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                          className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
                         >
                           <SafeImage
                             src={video.creatorAvatar}
                             alt={video.creatorName}
-                            className="w-9 h-9 rounded-full object-cover ring-2 ring-white/80 shrink-0"
+                            fallbackTitle={video.creatorName}
+                            className="w-10 h-10 rounded-full object-cover ring-2 ring-white/85 shrink-0"
                           />
                           <div className="min-w-0">
-                            <p className="text-sm font-bold truncate drop-shadow hover:underline">{video.creatorName}</p>
-                            <p className="text-[11px] text-[#7BE4B2] truncate">@{video.creatorHandle} · {video.category}</p>
+                            <p className="text-[14px] font-bold truncate drop-shadow hover:underline">
+                              {video.creatorName}
+                            </p>
+                            <p className="text-[11px] text-white/85 truncate">
+                              @{video.creatorHandle}
+                            </p>
                           </div>
                         </button>
                         {user?.uid !== video.creatorUid && (
@@ -588,18 +609,22 @@ export function ShortsView({
                               if (!user) void signIn();
                               else void toggleFollow(video.creatorUid, video.creatorName);
                             }}
-                            className={`ml-1 px-3 py-1 rounded-full text-[11px] font-semibold cursor-pointer shrink-0 ${
-                              isFollowing ? 'bg-[#22B976] text-white' : 'bg-white text-[#0F3D2E]'
+                            className={`px-3 py-1 rounded-full text-[11px] font-bold cursor-pointer shrink-0 transition-colors ${
+                              isFollowing ? 'bg-white/25 text-white backdrop-blur-md' : 'bg-white text-[#0D1612]'
                             }`}
                           >
-                            {isFollowing ? 'Mengikuti' : 'Ikuti'}
+                            {isFollowing ? 'Diikuti' : 'Ikuti'}
                           </button>
                         )}
                       </div>
-                      <p className="text-sm font-semibold leading-snug drop-shadow">{video.title}</p>
-                      {video.caption && <p className="text-xs text-white/85 line-clamp-2">{video.caption}</p>}
+                      <p className="text-[13.5px] font-semibold leading-snug drop-shadow line-clamp-2">
+                        {video.title}
+                      </p>
+                      {video.caption && (
+                        <p className="text-[12px] text-white/85 line-clamp-2">{video.caption}</p>
+                      )}
                       {video.hashtags && video.hashtags.length > 0 && (
-                        <div className="flex flex-wrap gap-2 text-xs text-[#7BE4B2]">
+                        <div className="flex flex-wrap gap-1.5 text-[11.5px] text-[#7BE4B2] font-medium">
                           {video.hashtags.map((tag) => (
                             <button
                               key={tag}
@@ -612,10 +637,25 @@ export function ShortsView({
                         </div>
                       )}
                       {video.musicTitle && (
-                        <p className="inline-flex items-center gap-1.5 text-[11px] text-white/80">
+                        <p className="inline-flex items-center gap-1.5 text-[11px] text-white/85">
                           <Music className="w-3 h-3" /> {video.musicTitle}
                         </p>
                       )}
+                    </div>
+
+                    {/* Floating Bottom Quick Comment Bar (matches reference) */}
+                    <div className="absolute inset-x-3 bottom-3 z-20 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCommentTarget(video)}
+                        className="flex-1 h-11 px-4 rounded-full bg-white/92 backdrop-blur-xl text-[#4B5A53] text-[13px] font-medium flex items-center justify-between shadow-[0_8px_22px_rgba(0,0,0,0.18)] cursor-pointer hover:bg-white transition-colors"
+                      >
+                        <span className="inline-flex items-center gap-2 truncate">
+                          <MessageCircle className="w-4 h-4 text-[#0D1612]" />
+                          Tulis komentar...
+                        </span>
+                        <Send className="w-4 h-4 text-[#0D1612] shrink-0" />
+                      </button>
                     </div>
                   </div>
                 );

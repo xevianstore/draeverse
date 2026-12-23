@@ -27,17 +27,20 @@ import {
   ArrowLeft,
   Camera,
   CameraOff,
+  Eye,
   Flag,
   Gift,
   Heart,
   LayoutGrid,
   Mic,
   MicOff,
+  MoreHorizontal,
   PhoneOff,
   Pin,
   Send,
   Share2,
   Shield,
+  Smile,
   Trash2,
   UserPlus,
   Users,
@@ -600,58 +603,161 @@ export function LiveRoomStage({
   }
 
   const stageGuests = participants.filter((p) => p.role === 'host' || p.role === 'guest');
+  const audienceViewers = participants.filter((p) => p.role === 'viewer');
   const isFollowingHost = followedUids.has(stream.hostUid);
+  const viewerTotal = Math.max(stream.viewerCount, participants.length);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-8 pt-4 pb-8 space-y-4 fx-enter">
-      {/* Header Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white border border-[#E2EFE7] text-xs font-semibold text-[#0F3D2E] hover:bg-[#E6F4EC] shadow-sm cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Kembali ke Live
-        </button>
-
-        <div className="flex items-center gap-2.5 text-xs">
-          {stream.status === 'live' ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DC2626] text-white font-bold tracking-wide uppercase text-[10px]">
-              <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-              LIVE
-            </span>
-          ) : (
-            <span className="px-3 py-1 rounded-full bg-[#E6F4EC] text-[#5F776D] font-semibold text-[10px] uppercase">
-              Selesai
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-[#E2EFE7] text-[#0E241C] font-mono font-semibold tabular-nums">
-            <Users className="w-3.5 h-3.5 text-[#1AA266]" />
-            {formatCount(Math.max(stream.viewerCount, participants.length))}
-          </span>
-          <span className="px-3 py-1 rounded-full bg-white border border-[#E2EFE7] text-[#0F3D2E] font-mono font-semibold tabular-nums">
-            {formatCount(stream.likesCount)} reaksi
-          </span>
-        </div>
-      </div>
-
-      {/* Main Split Layout: Stage + Real-Time Chat */}
+    <div className="max-w-7xl mx-auto px-3 sm:px-4 md:px-8 pt-3 md:pt-4 pb-8 space-y-4 fx-enter">
+      {/* Main Split Layout: Immersive Social Live Stage + Real-Time Chat */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         {/* Video Stage Column */}
         <div className="lg:col-span-8 flex flex-col gap-4">
-          <div className="relative aspect-video rounded-3xl overflow-hidden bg-[#0B1D16] shadow-[0_14px_34px_rgba(15,61,46,0.16)] border border-[#DCECE3]">
+          <div className="relative h-[74dvh] max-h-[680px] sm:h-auto sm:aspect-[4/5] lg:aspect-video rounded-[30px] overflow-hidden bg-gradient-to-b from-[#133A2C] via-[#0B1D16] to-[#07110D] shadow-[0_18px_46px_rgba(11,42,31,0.28)] border border-white/15">
+            {/* Soft Atmospheric Blurred Glow Backdrop */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              <div className="absolute -top-16 -left-16 w-64 h-64 rounded-full bg-[#22E08A]/18 blur-3xl" />
+              <div className="absolute -bottom-20 -right-12 w-72 h-72 rounded-full bg-[#0E7490]/20 blur-3xl" />
+            </div>
+
+            {/* Floating Top Social Live Bar (matches reference: Back | Speaker Avatars + Viewer Pill | More) */}
+            <div className="absolute top-3.5 inset-x-3.5 z-30 flex items-start justify-between gap-2 pointer-events-none">
+              <button
+                onClick={onBack}
+                className="pointer-events-auto w-10 h-10 rounded-full bg-white/22 hover:bg-white/32 backdrop-blur-xl border border-white/25 text-white flex items-center justify-center shadow-lg cursor-pointer shrink-0 transition-colors"
+                aria-label="Kembali ke Live"
+              >
+                <ArrowLeft className="w-4 h-4" />
+              </button>
+
+              <div className="pointer-events-auto flex flex-col items-center gap-1.5 min-w-0">
+                <div className="flex items-center justify-center -space-x-2">
+                  {(stageGuests.length > 0
+                    ? stageGuests.slice(0, 4)
+                    : [
+                        {
+                          id: 'host',
+                          userId: stream.hostUid,
+                          displayName: stream.hostName,
+                          avatarUrl: stream.hostAvatar || '',
+                          role: 'host' as const,
+                        },
+                      ]
+                  ).map((p) => (
+                    <div key={p.id} className="relative">
+                      <SafeImage
+                        src={p.avatarUrl}
+                        alt={p.displayName}
+                        fallbackTitle={p.displayName}
+                        className="w-10 h-10 sm:w-11 sm:h-11 rounded-full object-cover ring-2 ring-white/85 bg-[#133829] shadow-md"
+                      />
+                      {p.role === 'host' ? (
+                        <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-white text-[#0D1612] text-[8.5px] font-extrabold shadow-xs leading-tight">
+                          Host
+                        </span>
+                      ) : (
+                        <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#22B976] text-white flex items-center justify-center ring-2 ring-white">
+                          <Mic className="w-2.5 h-2.5" />
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
+                <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/40 backdrop-blur-xl border border-white/15 text-white text-[11px] font-semibold tabular-nums shadow-xs">
+                  {stream.status === 'live' ? (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FF3B30] animate-pulse" />
+                  ) : null}
+                  <Eye className="w-3 h-3 opacity-85" />
+                  <span>{formatCount(viewerTotal)}</span>
+                </div>
+              </div>
+
+              <div className="pointer-events-auto flex items-center gap-1.5 shrink-0">
+                <button
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}?view=live&id=${stream.id}`).catch(() => {});
+                    showToast('Link siaran disalin.', 'success');
+                  }}
+                  className="w-10 h-10 rounded-full bg-white/22 hover:bg-white/32 backdrop-blur-xl border border-white/25 text-white flex items-center justify-center shadow-lg cursor-pointer transition-colors"
+                  aria-label="Opsi & Bagikan"
+                >
+                  <MoreHorizontal className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
             {/* Floating reaction burst layer */}
             <div className="pointer-events-none absolute inset-0 overflow-hidden z-20">
               {floating.map((f) => (
                 <span
                   key={f.id}
                   style={{ '--drift': `${f.drift}px` } as React.CSSProperties}
-                  className="animate-float-reaction absolute bottom-8 right-10 text-2xl select-none"
+                  className="animate-float-reaction absolute bottom-20 right-8 text-2xl select-none"
                 >
                   {f.emoji}
                 </span>
               ))}
             </div>
+
+            {/* Mobile Floating Translucent Live Chat Overlay (matches reference image_f81c2171) */}
+            <div className="lg:hidden pointer-events-none absolute left-3 right-14 bottom-18 z-20 flex flex-col gap-1.5 max-h-[34%] overflow-hidden justify-end">
+              {messages.slice(-5).map((msg) => (
+                <div
+                  key={msg.id}
+                  className="flex items-center gap-2 text-white text-[12px] leading-snug drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]"
+                >
+                  <SafeImage
+                    src=""
+                    alt={msg.authorName}
+                    fallbackTitle={msg.authorName}
+                    className="w-6 h-6 rounded-full object-cover ring-1 ring-white/60 shrink-0"
+                  />
+                  <p className="truncate">
+                    <span className="font-bold mr-1.5">{msg.authorName}</span>
+                    <span className="text-white/90">{msg.text}</span>
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Mobile Floating Bottom Composer Bar directly over live stage */}
+            {stream.status !== 'ended' && (
+              <div className="lg:hidden absolute inset-x-3 bottom-3 z-30 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSendReaction('💚')}
+                  className="w-10 h-10 rounded-full bg-white/22 hover:bg-white/32 backdrop-blur-xl border border-white/25 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Kirim suka"
+                >
+                  <Heart className="w-4 h-4 fill-white" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setGiftsOpen((g) => !g)}
+                  className="w-10 h-10 rounded-full bg-white/22 hover:bg-white/32 backdrop-blur-xl border border-white/25 text-white flex items-center justify-center shrink-0 cursor-pointer"
+                  aria-label="Reaksi & Apresiasi"
+                >
+                  <Smile className="w-4 h-4" />
+                </button>
+                <form onSubmit={handleSendMessage} className="flex-1 flex items-center gap-1.5">
+                  <input
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    maxLength={LIMITS.CHAT_MAX}
+                    placeholder={user ? 'Tulis pesan...' : 'Masuk untuk chat'}
+                    className="flex-1 h-10 px-4 rounded-full bg-black/40 backdrop-blur-xl border border-white/20 text-white placeholder:text-white/70 text-[13px] outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={cooldown > 0}
+                    className="w-10 h-10 rounded-full bg-[#22E08A] text-[#0B1D16] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
+                    aria-label="Kirim pesan"
+                  >
+                    <Send className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+            )}
 
             {stream.status === 'ended' ? (
               <div className="w-full h-full relative flex items-center justify-center">
@@ -743,7 +849,7 @@ export function LiveRoomStage({
                 />
                 <RoomAudioRenderer />
                 {(isHost || isGuest) && (
-                  <div className="absolute top-3 left-3 z-20">
+                  <div className="absolute top-20 left-3 z-20">
                     <LocalMediaControls
                       micEnabled={micEnabled}
                       camEnabled={camEnabled}
@@ -755,6 +861,38 @@ export function LiveRoomStage({
               </LiveKitRoom>
             )}
           </div>
+
+          {/* Audience Avatar Grid (matches reference speaker/audience circle strip) */}
+          {audienceViewers.length > 0 && (
+            <RpgPanel className="px-4 py-3.5">
+              <div className="flex items-center justify-between mb-2.5">
+                <span className="text-xs font-bold text-[#0E241C]">
+                  Penonton di Ruang ({audienceViewers.length})
+                </span>
+                <span className="text-[11px] text-[#18A96A] font-semibold tabular-nums">
+                  {formatCount(stream.likesCount)} reaksi
+                </span>
+              </div>
+              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar pb-0.5">
+                {audienceViewers.slice(0, 12).map((viewer) => (
+                  <div
+                    key={viewer.id}
+                    className="flex flex-col items-center gap-1 shrink-0 w-14"
+                  >
+                    <SafeImage
+                      src={viewer.avatarUrl}
+                      alt={viewer.displayName}
+                      fallbackTitle={viewer.displayName}
+                      className="w-11 h-11 rounded-full object-cover ring-2 ring-[#E2EFE7]"
+                    />
+                    <span className="text-[10.5px] font-medium text-[#2A4238] truncate w-full text-center">
+                      {viewer.displayName.split(' ')[0]}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </RpgPanel>
+          )}
 
           {/* Stream Info & Host Multi-Guest Controls */}
           <RpgPanel className="p-5 space-y-4">
