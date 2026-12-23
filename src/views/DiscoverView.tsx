@@ -25,6 +25,7 @@ import {
   formatCount,
   LiveStream,
   NavRoute,
+  POST_TOPICS,
   Post,
   ShortVideo,
   UserProfile,
@@ -79,7 +80,7 @@ export function DiscoverView({ onNavigate }: { onNavigate: (route: NavRoute, ref
           ),
           getDocs(query(collection(db, 'artists'), where('isPublic', '==', true), limit(24))),
           getDocs(query(collection(db, 'shortVideos'), where('visibility', '==', 'public'), limit(30))),
-          getDocs(query(collection(db, 'posts'), limit(30))),
+          getDocs(query(collection(db, 'posts'), where('topic', 'in', [...POST_TOPICS]), limit(30))),
           getDocs(query(collection(db, 'liveStreams'), where('visibility', '==', 'public'), limit(12))),
           getDocs(query(collection(db, 'communities'), where('isPublic', '==', true), limit(16))),
         ]);

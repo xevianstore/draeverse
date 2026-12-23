@@ -45,6 +45,7 @@ import {
   formatCount,
   formatDuration,
   NavRoute,
+  POST_TOPICS,
   Post,
   ShortVideo,
   UserProfile,
@@ -216,7 +217,12 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               where('visibility', '==', 'public'),
               limit(30)
             );
-        const postsQuery = query(collection(db, 'posts'), where('authorUid', '==', effectiveUid), limit(30));
+        const postsQuery = query(
+          collection(db, 'posts'),
+          where('authorUid', '==', effectiveUid),
+          where('topic', 'in', [...POST_TOPICS]),
+          limit(30)
+        );
 
         const [shSnap, pSnap] = await Promise.all([
           getDocs(shortsQuery),

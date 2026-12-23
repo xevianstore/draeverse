@@ -45,6 +45,7 @@ import {
   formatDuration,
   LiveStream,
   NavRoute,
+  POST_TOPICS,
   Post,
   ScheduledLive,
   ShortVideo,
@@ -102,8 +103,8 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [postSnap, roomSnap, liveSnap, schedSnap, shortSnap, artistSnap] = await Promise.all([
-        getDocs(query(collection(db, 'posts'), limit(6))),
+      const results = await Promise.allSettled([
+        getDocs(query(collection(db, 'posts'), where('topic', 'in', [...POST_TOPICS]), limit(6))),
         getDocs(query(collection(db, 'chatRooms'), where('kind', '==', 'public'), limit(6))),
         getDocs(query(collection(db, 'liveStreams'), where('visibility', '==', 'public'), limit(6))),
         getDocs(query(collection(db, 'scheduledLives'), where('isPublic', '==', true), limit(4))),
@@ -111,49 +112,72 @@ export function HomeView({ onNavigate }: HomeViewProps) {
         getDocs(query(collection(db, 'artists'), where('isPublic', '==', true), limit(6))),
       ]);
 
-      setPosts(
-        postSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Post, 'id'>) }))
-          .sort(
-            (a, b) =>
-              Number(b.isPinned) - Number(a.isPinned) ||
-              (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
-          )
-      );
-      setRooms(
-        roomSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<ChatRoom, 'id'>) }))
-          .sort((a, b) => (b.lastMessageAt?.toMillis?.() || 0) - (a.lastMessageAt?.toMillis?.() || 0))
-      );
-      setLiveStreams(
-        liveSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<LiveStream, 'id'>) }))
-          .filter((s) => s.status === 'live')
-      );
-      setScheduled(
-        schedSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<ScheduledLive, 'id'>) }))
-          .sort((a, b) => (a.scheduledAt?.toMillis?.() || 0) - (b.scheduledAt?.toMillis?.() || 0))
-      );
-      setShorts(
-        shortSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) }))
-          .sort((a, b) => b.likesCount - a.likesCount)
-      );
-      setArtists(
-        artistSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Artist, 'id'>) }))
-          .sort((a, b) => b.followerCount - a.followerCount)
-      );
+      const labels = ['posts', 'chatRooms', 'liveStreams', 'scheduledLives', 'shortVideos', 'artists'];
+      results.forEach((res, idx) => {
+        if (res.status === 'rejected') {
+          console.error(`Home load error (${labels[idx]}):`, res.reason);
+        }
+      });
+
+      const [postRes, roomRes, liveRes, schedRes, shortRes, artistRes] = results;
+
+      if (postRes.status === 'fulfilled') {
+        setPosts(
+          postRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Post, 'id'>) }))
+            .sort(
+              (a, b) =>
+                Number(b.isPinned) - Number(a.isPinned) ||
+                (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0)
+            )
+        );
+      }
+      if (roomRes.status === 'fulfilled') {
+        setRooms(
+          roomRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<ChatRoom, 'id'>) }))
+            .sort((a, b) => (b.lastMessageAt?.toMillis?.() || 0) - (a.lastMessageAt?.toMillis?.() || 0))
+        );
+      }
+      if (liveRes.status === 'fulfilled') {
+        setLiveStreams(
+          liveRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<LiveStream, 'id'>) }))
+            .filter((s) => s.status === 'live')
+        );
+      }
+      if (schedRes.status === 'fulfilled') {
+        setScheduled(
+          schedRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<ScheduledLive, 'id'>) }))
+            .sort((a, b) => (a.scheduledAt?.toMillis?.() || 0) - (b.scheduledAt?.toMillis?.() || 0))
+        );
+      }
+      if (shortRes.status === 'fulfilled') {
+        setShorts(
+          shortRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) }))
+            .sort((a, b) => b.likesCount - a.likesCount)
+        );
+      }
+      if (artistRes.status === 'fulfilled') {
+        setArtists(
+          artistRes.value.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Artist, 'id'>) }))
+            .sort((a, b) => b.followerCount - a.followerCount)
+        );
+      }
 
       if (user) {
-        const remSnap = await getDocs(
-          query(collection(db, 'scheduledReminders'), where('userId', '==', user.uid), limit(50))
-        );
-        setRemindedIds(new Set(remSnap.docs.map((d) => d.data().eventId as string)));
+        try {
+          const remSnap = await getDocs(
+            query(collection(db, 'scheduledReminders'), where('userId', '==', user.uid), limit(50))
+          );
+          setRemindedIds(new Set(remSnap.docs.map((d) => d.data().eventId as string)));
+        } catch (remErr) {
+          console.error('Home load error (scheduledReminders):', remErr);
+        }
       }
-    } catch (err) {
-      console.error('Home load error:', err);
     } finally {
       setLoading(false);
     }

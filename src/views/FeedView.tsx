@@ -138,7 +138,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
 
   useEffect(() => {
     setLoading(true);
-    const q = query(collection(db, 'posts'), limit(50));
+    const q = query(collection(db, 'posts'), where('topic', 'in', [...POST_TOPICS]), limit(50));
     const unsub = onSnapshot(
       q,
       (snap) => {

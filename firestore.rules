@@ -756,8 +756,8 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow get: if isValidId(postId) && (isStaff() || (resource != null && existing().content is string));
-      allow list: if existing().content is string;
+      allow get: if isValidId(postId) && (isStaff() || (resource != null && existing().topic in ['Umum', 'Artis', 'Musik', 'Acara', 'Tanya Jawab']));
+      allow list: if existing().topic in ['Umum', 'Artis', 'Musik', 'Acara', 'Tanya Jawab'] || isStaff();
       allow create: if isValidId(postId) && isVerified() && isValidPost(incoming())
         && incoming().authorUid == request.auth.uid
         && incoming().likesCount == 0

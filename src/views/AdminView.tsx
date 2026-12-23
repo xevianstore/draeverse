@@ -57,11 +57,16 @@ export function AdminView() {
       setRecordings(recSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<LiveRecording, 'id'>) })));
 
       if (isAdmin) {
-        const cfg = await fetchAdminLiveKitConfig();
-        setLkConfig(cfg);
-        setLkUrl(cfg.url || '');
-        setMaxShortSec(cfg.maxShortDurationSec || 180);
-        setMaxGuests(cfg.maxLiveParticipants || 4);
+        try {
+          const cfg = await fetchAdminLiveKitConfig();
+          setLkConfig(cfg);
+          setLkUrl(cfg.url || '');
+          setMaxShortSec(cfg.maxShortDurationSec || 180);
+          setMaxGuests(cfg.maxLiveParticipants || 4);
+        } catch (cfgErr) {
+          const msg = cfgErr instanceof Error ? cfgErr.message : 'Gagal memuat status LiveKit dari server.';
+          setLkFeedback({ ok: false, message: msg });
+        }
       }
     } catch (err) {
       console.error('Admin load error:', err);

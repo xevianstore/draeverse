@@ -59,14 +59,31 @@ async function readJsonSafe<T>(res: Response): Promise<T & { error?: string; mes
     return {
       error: 'METHOD_NOT_ALLOWED',
       message:
-        'Backend API (/api/*) tidak berjalan di hosting statis ini (misalnya Netlify). Buka dari URL aplikasi AI Studio atau atur VITE_API_BASE_URL ke server backend Node.',
+        'Backend API (/api/*) tidak berjalan di hosting statis ini (misalnya Netlify). Pastikan netlify.toml dan netlify/functions/api.ts sudah ter-deploy.',
     } as T & { error?: string; message?: string };
   }
   const text = await res.text();
   try {
-    return (text ? JSON.parse(text) : {}) as T & { error?: string; message?: string };
+    const parsed = (text ? JSON.parse(text) : {}) as T & {
+      error?: string;
+      message?: string;
+      errorMessage?: string;
+      errorType?: string;
+    };
+    if (!res.ok && !parsed.message) {
+      const detail = parsed.errorMessage || parsed.errorType || parsed.error;
+      parsed.message = detail
+        ? `${detail} (HTTP ${res.status})`
+        : `Server mengembalikan error HTTP ${res.status}.`;
+    }
+    return parsed;
   } catch {
-    return { message: text || 'Respons server tidak valid.' } as T & { error?: string; message?: string };
+    const trimmed = text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+    return {
+      message: trimmed
+        ? `${trimmed} (HTTP ${res.status})`
+        : `Respons server kosong (HTTP ${res.status}).`,
+    } as T & { error?: string; message?: string };
   }
 }
 
