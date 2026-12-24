@@ -10,7 +10,9 @@ export type NavRoute =
   | 'live'
   | 'artists'
   | 'media'
+  | 'music'
   | 'notices'
+  | 'friends'
   | 'profile'
   | 'admin';
 
@@ -264,6 +266,20 @@ export interface MediaItem {
   createdAt?: Timestamp;
 }
 
+export interface YouTubeChannel {
+  id: string;
+  channelId: string;
+  channelTitle: string;
+  handle?: string;
+  channelUrl: string;
+  avatarUrl?: string;
+  playlistId?: string;
+  addedByUid: string;
+  addedByName: string;
+  isPublic: boolean;
+  createdAt?: Timestamp;
+}
+
 export interface Notice {
   id: string;
   title: string;
@@ -279,12 +295,36 @@ export interface AppNotification {
   id: string;
   recipientUid: string;
   actorUid: string;
-  type: 'live_start' | 'followed_live' | 'guest_invite' | 'scheduled_reminder';
+  type:
+    | 'live_start'
+    | 'followed_live'
+    | 'guest_invite'
+    | 'scheduled_reminder'
+    | 'friend_request'
+    | 'friend_accepted'
+    | 'follow'
+    | 'like'
+    | 'comment'
+    | 'repost';
   title: string;
   body?: string;
   refId?: string;
   isRead: boolean;
   createdAt?: Timestamp;
+}
+
+export interface Friendship {
+  id: string;
+  participantUids: string[];
+  requesterUid: string;
+  recipientUid: string;
+  requesterName: string;
+  requesterAvatar?: string;
+  recipientName: string;
+  recipientAvatar?: string;
+  status: 'pending' | 'accepted';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }
 
 export interface ReportItem {

@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { InviteBanner } from './components/InviteBanner';
+import { MiniMusicPlayer } from './components/MiniMusicPlayer';
 import { ToastProvider } from './components/Toast';
 import { AuthProvider } from './context/AuthContext';
+import { MusicProvider } from './context/MusicContext';
+import { UploadProvider } from './context/UploadContext';
+import { YouTubeProvider } from './context/YouTubeContext';
 import { NavRoute } from './lib/types';
 import { AdminView } from './views/AdminView';
 import { ArtistsView } from './views/ArtistsView';
@@ -11,9 +15,11 @@ import { ChatView } from './views/ChatView';
 import { CommunitiesView } from './views/CommunitiesView';
 import { DiscoverView } from './views/DiscoverView';
 import { FeedView } from './views/FeedView';
+import { FriendsView } from './views/FriendsView';
 import { HomeView } from './views/HomeView';
 import { LiveView } from './views/LiveView';
 import { MediaView } from './views/MediaView';
+import { MusicView } from './views/MusicView';
 import { NoticesView } from './views/NoticesView';
 import { ProfileView } from './views/ProfileView';
 import { ShortsView } from './views/ShortsView';
@@ -28,7 +34,9 @@ const VALID_ROUTES: NavRoute[] = [
   'live',
   'artists',
   'media',
+  'music',
   'notices',
+  'friends',
   'profile',
   'admin',
 ];
@@ -85,7 +93,9 @@ function AppContent() {
       {route === 'live' && <LiveView initialStreamId={refId} onNavigate={handleNavigate} />}
       {route === 'artists' && <ArtistsView onNavigate={handleNavigate} />}
       {route === 'media' && <MediaView onNavigate={handleNavigate} />}
+      {route === 'music' && <MusicView />}
       {route === 'notices' && <NoticesView />}
+      {route === 'friends' && <FriendsView onNavigate={handleNavigate} />}
       {route === 'profile' && (
         <ProfileView
           targetUid={refId}
@@ -94,6 +104,7 @@ function AppContent() {
         />
       )}
       {route === 'admin' && <AdminView />}
+      <MiniMusicPlayer route={route} onNavigate={handleNavigate} />
     </AppShell>
   );
 }
@@ -103,7 +114,13 @@ export default function App() {
     <ErrorBoundary>
       <ToastProvider>
         <AuthProvider>
-          <AppContent />
+          <UploadProvider>
+            <YouTubeProvider>
+              <MusicProvider>
+                <AppContent />
+              </MusicProvider>
+            </YouTubeProvider>
+          </UploadProvider>
         </AuthProvider>
       </ToastProvider>
     </ErrorBoundary>

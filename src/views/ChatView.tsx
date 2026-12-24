@@ -826,7 +826,7 @@ export function ChatView({ initialRoomId, onNavigate }: ChatViewProps) {
 
       {/* Modal DM Baru */}
       {dmModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="liquid-glass-sheet rounded-[28px] w-full max-w-md overflow-hidden">
             <div className="px-5 py-4 border-b border-black/8 flex items-center justify-between">
               <h3 className="text-base font-extrabold text-[#0E241C]">Mulai Pesan Pribadi</h3>
@@ -868,12 +868,12 @@ export function ChatView({ initialRoomId, onNavigate }: ChatViewProps) {
       {/* Modal Buat / Kustomisasi Grup Chat */}
       {roomModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/32 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[90] bg-black/32 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !savingRoom && setRoomModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-glass-sheet rounded-[30px] w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4 fx-enter"
+            className="liquid-glass-sheet rounded-t-[30px] sm:rounded-[30px] w-full sm:max-w-lg max-h-[92dvh] overflow-y-auto p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-4 fx-enter"
           >
             <div className="flex items-center justify-between">
               <div>

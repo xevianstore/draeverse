@@ -11,11 +11,13 @@ import {
   Menu,
   MessageCircle,
   MessagesSquare,
+  Music2,
   PlayCircle,
   Radio,
   Search,
   Shield,
   User,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -36,11 +38,14 @@ const PRIMARY_NAV: { id: NavRoute; label: string; icon: typeof Home }[] = [
   { id: 'chat', label: 'Chat', icon: MessageCircle },
   { id: 'media', label: 'Video', icon: PlayCircle },
   { id: 'shorts', label: 'Shorts', icon: Film },
+  { id: 'music', label: 'Musik', icon: Music2 },
   { id: 'live', label: 'Live', icon: Radio },
   { id: 'artists', label: 'Artis', icon: Crown },
 ];
 
 const SECONDARY_NAV: { id: NavRoute; label: string; icon: typeof Home; grad: string }[] = [
+  { id: 'music', label: 'Pemutar Musik', icon: Music2, grad: 'from-[#1DB954] to-[#0E7A38]' },
+  { id: 'friends', label: 'Teman', icon: UserPlus, grad: 'from-[#18A96A] to-[#0F3D2E]' },
   { id: 'discover', label: 'Cari & Jelajahi', icon: Compass, grad: 'from-[#29CF87] to-[#13985F]' },
   { id: 'media', label: 'Video & Replay', icon: PlayCircle, grad: 'from-[#FF4D4F] to-[#D70015]' },
   { id: 'shorts', label: 'Shorts', icon: Film, grad: 'from-[#FF7A45] to-[#E64A19]' },
@@ -51,6 +56,7 @@ const SECONDARY_NAV: { id: NavRoute; label: string; icon: typeof Home; grad: str
 ];
 
 const DESKTOP_MORE_NAV: { id: NavRoute; label: string; icon: typeof Home }[] = [
+  { id: 'friends', label: 'Teman', icon: UserPlus },
   { id: 'discover', label: 'Jelajah', icon: Compass },
   { id: 'communities', label: 'Komunitas', icon: Users },
   { id: 'notices', label: 'Pengumuman', icon: Megaphone },
@@ -152,7 +158,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                 <button
                   key={item.id}
                   onClick={() => handleNavClick(item.id)}
-                  className={`relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
+                  className={`relative z-10 px-3 xl:px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0 transition-all duration-200 cursor-pointer ${
                     active
                       ? 'liquid-glass-lens text-[#0F3D2E] font-bold'
                       : 'text-[#4B5A53] hover:text-[#0D1612]'
@@ -292,7 +298,16 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
                               key={n.id}
                               onClick={() => {
                                 void markNotificationRead(n.id);
+                                setNotifOpen(false);
                                 if (n.type === 'live_start' || n.type === 'followed_live' || n.type === 'guest_invite') {
+                                  handleNavClick('live');
+                                } else if (n.type === 'friend_request' || n.type === 'friend_accepted') {
+                                  handleNavClick('friends');
+                                } else if (n.type === 'follow' && n.actorUid) {
+                                  onNavigate('profile', n.actorUid);
+                                } else if (n.type === 'like' || n.type === 'comment' || n.type === 'repost') {
+                                  handleNavClick('feed');
+                                } else if (n.type === 'scheduled_reminder') {
                                   handleNavClick('live');
                                 }
                               }}
@@ -342,12 +357,12 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       {/* iOS 26 Liquid Glass Action Sheet Menu (Mobile/Tablet) */}
       {menuOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-black/28 backdrop-blur-md flex items-end p-2.5"
+          className="lg:hidden fixed inset-0 z-[85] bg-black/28 backdrop-blur-md flex items-end p-2.5"
           onClick={() => setMenuOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-glass-sheet w-full rounded-[34px] px-4 pt-2.5 pb-6 fx-sheet-enter space-y-4"
+            className="liquid-glass-sheet w-full max-h-[88dvh] overflow-y-auto rounded-[34px] px-4 pt-2.5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] fx-sheet-enter space-y-4"
           >
             <div className="w-10 h-[5px] rounded-full bg-black/18 mx-auto" />
             <div className="flex items-center justify-between px-1">
@@ -403,7 +418,7 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
       {/* Konten Utama */}
       <main
         key={route}
-        className={`relative z-10 flex-1 fx-page-enter ${
+        className={`relative flex-1 fx-page-enter ${
           isImmersive ? 'pb-24 md:pb-6' : 'pb-28 md:pb-14'
         }`}
       >
@@ -436,6 +451,9 @@ export function AppShell({ route, onNavigate, children }: AppShellProps) {
               </button>
               <button onClick={() => handleNavClick('shorts')} className="hover:text-[#0F3D2E] cursor-pointer">
                 Shorts
+              </button>
+              <button onClick={() => handleNavClick('music')} className="hover:text-[#0F3D2E] cursor-pointer">
+                Musik
               </button>
               <button onClick={() => handleNavClick('live')} className="hover:text-[#0F3D2E] cursor-pointer">
                 Live

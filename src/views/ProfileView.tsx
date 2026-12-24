@@ -1,6 +1,8 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  addDoc,
   collection,
+  deleteDoc,
   doc,
   documentId,
   getDoc,
@@ -9,6 +11,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import {
@@ -17,6 +20,7 @@ import {
   Bookmark,
   Camera,
   ChevronLeft,
+  Clock,
   Film,
   Grid3X3,
   Heart,
@@ -24,19 +28,24 @@ import {
   MessageCircle,
   MessageSquareText,
   Play,
+  PlayCircle,
   Plus,
   Search,
   Settings,
   Share2,
   Shield,
+  Trash2,
   UserCheck,
   UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { RpgArtCard } from '../components/RpgUi';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { useUploads } from '../context/UploadContext';
 import { BRAND_INFO, DRAEVERSE_LOGO } from '../lib/assets';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getCloudinarySettings, uploadToCloudinary } from '../lib/mediaUpload';
@@ -44,6 +53,8 @@ import {
   Artist,
   formatCount,
   formatDuration,
+  Friendship,
+  MediaItem,
   NavRoute,
   POST_TOPICS,
   Post,
@@ -57,7 +68,7 @@ interface ProfileViewProps {
   onNavigate: (route: NavRoute, refId?: string) => void;
 }
 
-type ProfileTab = 'shorts' | 'posts' | 'liked' | 'saved';
+type ProfileTab = 'shorts' | 'videos' | 'posts' | 'liked' | 'saved';
 
 function chunkArray<T>(items: T[], size: number): T[][] {
   const out: T[][] = [];
@@ -81,6 +92,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
     updateProfileFields,
     updateNotificationPrefs,
   } = useAuth();
+  const { lastCompletedShortAt, lastCompletedMediaAt } = useUploads();
   const { showToast } = useToast();
 
   const effectiveUid = targetUid || user?.uid || '';
@@ -92,10 +104,21 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
   const [profileNotFound, setProfileNotFound] = useState(false);
 
   const [shorts, setShorts] = useState<ShortVideo[]>([]);
+  const [videos, setVideos] = useState<MediaItem[]>([]);
   const [posts, setPosts] = useState<Post[]>([]);
   const [likedShorts, setLikedShorts] = useState<ShortVideo[]>([]);
   const [savedShorts, setSavedShorts] = useState<ShortVideo[]>([]);
   const [loadingContent, setLoadingContent] = useState(false);
+
+  const [friendship, setFriendship] = useState<Friendship | null>(null);
+  const [friendBusy, setFriendBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: 'short'; id: string; title: string }
+    | { kind: 'video'; id: string; title: string }
+    | { kind: 'post'; id: string; title: string }
+    | null
+  >(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [activeTab, setActiveTab] = useState<ProfileTab>('shorts');
   const [followBusy, setFollowBusy] = useState(false);
@@ -195,10 +218,32 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
     };
   }, [effectiveUid, isOwnProfile]);
 
-  // Load shorts, posts, and (for own profile) liked/saved shorts
+  // Load friendship status when viewing someone else
+  useEffect(() => {
+    if (!user || !effectiveUid || isOwnProfile) {
+      setFriendship(null);
+      return;
+    }
+    const pairId = [user.uid, effectiveUid].sort().join('_');
+    let cancelled = false;
+    getDoc(doc(db, 'friendships', pairId))
+      .then((snap) => {
+        if (cancelled) return;
+        setFriendship(snap.exists() ? ({ id: snap.id, ...(snap.data() as Omit<Friendship, 'id'>) }) : null);
+      })
+      .catch(() => {
+        if (!cancelled) setFriendship(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, effectiveUid, isOwnProfile]);
+
+  // Load shorts, videos, posts, and (for own profile) liked/saved shorts
   useEffect(() => {
     if (!effectiveUid) {
       setShorts([]);
+      setVideos([]);
       setPosts([]);
       setLikedShorts([]);
       setSavedShorts([]);
@@ -217,6 +262,14 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               where('visibility', '==', 'public'),
               limit(30)
             );
+        const mediaQuery = isOwnProfile
+          ? query(collection(db, 'mediaItems'), where('artistUid', '==', effectiveUid), limit(30))
+          : query(
+              collection(db, 'mediaItems'),
+              where('artistUid', '==', effectiveUid),
+              where('isPublic', '==', true),
+              limit(30)
+            );
         const postsQuery = query(
           collection(db, 'posts'),
           where('authorUid', '==', effectiveUid),
@@ -224,22 +277,34 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
           limit(30)
         );
 
-        const [shSnap, pSnap] = await Promise.all([
+        const [shRes, mRes, pRes] = await Promise.allSettled([
           getDocs(shortsQuery),
+          getDocs(mediaQuery),
           getDocs(postsQuery),
         ]);
         if (cancelled) return;
 
-        setShorts(
-          shSnap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) }))
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
-        );
-        setPosts(
-          pSnap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<Post, 'id'>) }))
-            .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
-        );
+        if (shRes.status === 'fulfilled') {
+          setShorts(
+            shRes.value.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Omit<ShortVideo, 'id'>) }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+          );
+        }
+        if (mRes.status === 'fulfilled') {
+          setVideos(
+            mRes.value.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Omit<MediaItem, 'id'>) }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+          );
+        }
+        if (pRes.status === 'fulfilled') {
+          setPosts(
+            pRes.value.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Omit<Post, 'id'>) }))
+              .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0))
+          );
+        }
 
         if (isOwnProfile && user) {
           const [likeSnap, bmSnap] = await Promise.all([
@@ -281,7 +346,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
     return () => {
       cancelled = true;
     };
-  }, [effectiveUid, isOwnProfile, user?.uid]);
+  }, [effectiveUid, isOwnProfile, user?.uid, lastCompletedShortAt, lastCompletedMediaAt]);
 
   const totalLikes = useMemo(() => {
     const shortLikes = shorts.reduce((sum, s) => sum + (s.likesCount || 0), 0);
@@ -352,10 +417,124 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
         added ? `Mengikuti ${viewedProfile.displayName}` : `Berhenti mengikuti ${viewedProfile.displayName}`,
         'success'
       );
+      if (added) {
+        addDoc(collection(db, 'notifications'), {
+          recipientUid: viewedProfile.uid,
+          actorUid: user.uid,
+          type: 'follow',
+          title: `${(myProfile?.displayName || user.displayName || 'Anggota').slice(0, 40)} mulai mengikutimu`,
+          body: '',
+          refId: user.uid,
+          isRead: false,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
+      }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Gagal memperbarui status ikuti.', 'error');
     } finally {
       setFollowBusy(false);
+    }
+  };
+
+  const handleFriendAction = async () => {
+    if (!user) {
+      await signIn();
+      return;
+    }
+    if (!viewedProfile || isOwnProfile || friendBusy) return;
+    setFriendBusy(true);
+    const pairId = [user.uid, viewedProfile.uid].sort().join('_');
+    const ref = doc(db, 'friendships', pairId);
+    const myName = (myProfile?.displayName || user.displayName || 'Anggota').slice(0, 80);
+    const myAvatar = myProfile?.avatarUrl || user.photoURL || '';
+    try {
+      if (!friendship) {
+        const sorted = [user.uid, viewedProfile.uid].sort();
+        await setDoc(ref, {
+          participantUids: sorted,
+          requesterUid: user.uid,
+          recipientUid: viewedProfile.uid,
+          requesterName: myName,
+          requesterAvatar: myAvatar,
+          recipientName: viewedProfile.displayName.slice(0, 80),
+          recipientAvatar: viewedProfile.avatarUrl || '',
+          status: 'pending',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        setFriendship({
+          id: pairId,
+          participantUids: sorted,
+          requesterUid: user.uid,
+          recipientUid: viewedProfile.uid,
+          requesterName: myName,
+          requesterAvatar: myAvatar,
+          recipientName: viewedProfile.displayName,
+          recipientAvatar: viewedProfile.avatarUrl || '',
+          status: 'pending',
+        });
+        addDoc(collection(db, 'notifications'), {
+          recipientUid: viewedProfile.uid,
+          actorUid: user.uid,
+          type: 'friend_request',
+          title: `${myName.slice(0, 40)} mengirim permintaan pertemanan`,
+          body: '',
+          refId: pairId,
+          isRead: false,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
+        showToast('Permintaan pertemanan terkirim!', 'success');
+      } else if (friendship.status === 'pending' && friendship.recipientUid === user.uid) {
+        await updateDoc(ref, { status: 'accepted', updatedAt: serverTimestamp() });
+        setFriendship({ ...friendship, status: 'accepted' });
+        addDoc(collection(db, 'notifications'), {
+          recipientUid: friendship.requesterUid,
+          actorUid: user.uid,
+          type: 'friend_accepted',
+          title: `${myName.slice(0, 40)} menerima permintaan pertemananmu`,
+          body: '',
+          refId: pairId,
+          isRead: false,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
+        showToast('Sekarang kalian berteman!', 'success');
+      } else {
+        await deleteDoc(ref);
+        setFriendship(null);
+        showToast(
+          friendship.status === 'accepted' ? 'Pertemanan dihapus.' : 'Permintaan dibatalkan.',
+          'info'
+        );
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, `friendships/${pairId}`);
+    } finally {
+      setFriendBusy(false);
+    }
+  };
+
+  const handleConfirmDeleteContent = async () => {
+    if (!deleteTarget || !user) return;
+    setDeleting(true);
+    try {
+      if (deleteTarget.kind === 'short') {
+        await deleteDoc(doc(db, 'shortVideos', deleteTarget.id));
+        setShorts((prev) => prev.filter((s) => s.id !== deleteTarget.id));
+        showToast('Short dihapus.', 'info');
+      } else if (deleteTarget.kind === 'video') {
+        await deleteDoc(doc(db, 'mediaItems', deleteTarget.id));
+        setVideos((prev) => prev.filter((v) => v.id !== deleteTarget.id));
+        showToast('Video dihapus.', 'info');
+      } else {
+        await deleteDoc(doc(db, 'posts', deleteTarget.id));
+        setPosts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+        showToast('Postingan dihapus.', 'info');
+      }
+      setDeleteTarget(null);
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, deleteTarget.kind);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -607,8 +786,8 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
           </p>
         </div>
 
-        {/* Dual Action Pills */}
-        <div className="relative z-10 mt-6 grid grid-cols-2 gap-3 max-w-sm mx-auto">
+        {/* Action Pills */}
+        <div className="relative z-10 mt-6 flex flex-wrap items-center justify-center gap-2.5 max-w-md mx-auto">
           {isOwnProfile ? (
             <>
               <button
@@ -616,16 +795,23 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
                   setEditTab('profile');
                   setEditOpen(true);
                 }}
-                className="h-11 rounded-full bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-md transition-transform active:scale-[0.98] cursor-pointer"
+                className="flex-1 min-w-[110px] h-11 rounded-full bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-md transition-transform active:scale-[0.98] cursor-pointer"
               >
                 Edit Profil
               </button>
               <button
+                onClick={() => onNavigate('friends')}
+                className="flex-1 min-w-[100px] h-11 rounded-full bg-[#22B976] hover:bg-[#1FA86B] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-md transition-transform active:scale-[0.98] cursor-pointer"
+              >
+                <Users className="w-4 h-4" />
+                Teman
+              </button>
+              <button
                 onClick={() => void handleShareProfile()}
-                className="h-11 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                className="h-11 px-4 rounded-full bg-white/12 hover:bg-white/20 border border-white/25 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                aria-label="Bagikan profil"
               >
                 <Share2 className="w-4 h-4" />
-                Bagikan
               </button>
             </>
           ) : (
@@ -633,19 +819,50 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               <button
                 onClick={() => void handleFollowToggle()}
                 disabled={followBusy}
-                className={`h-11 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                className={`flex-1 min-w-[100px] h-11 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
                   isFollowing
                     ? 'bg-white/14 hover:bg-white/22 border border-white/30 text-white'
                     : 'bg-white text-[#0F3D2E] hover:bg-[#EFFAF4] shadow-md'
                 }`}
               >
                 {isFollowing ? <UserCheck className="w-4 h-4 text-[#4CE39F]" /> : <UserPlus className="w-4 h-4" />}
-                {isFollowing ? 'Mengikuti' : 'Ikuti'}
+                {isFollowing ? 'Diikuti' : 'Ikuti'}
+              </button>
+              <button
+                onClick={() => void handleFriendAction()}
+                disabled={friendBusy}
+                className={`flex-1 min-w-[116px] h-11 rounded-full text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] cursor-pointer ${
+                  friendship?.status === 'accepted'
+                    ? 'bg-[#22B976]/25 border border-[#4CE39F]/60 text-white'
+                    : friendship?.status === 'pending' && friendship.recipientUid === user?.uid
+                    ? 'bg-[#FFB340] text-[#0D1612]'
+                    : friendship?.status === 'pending'
+                    ? 'bg-white/15 border border-white/30 text-white'
+                    : 'bg-white/18 hover:bg-white/26 border border-white/30 text-white'
+                }`}
+              >
+                {friendship?.status === 'accepted' ? (
+                  <>
+                    <Users className="w-4 h-4 text-[#4CE39F]" /> Teman
+                  </>
+                ) : friendship?.status === 'pending' && friendship.recipientUid === user?.uid ? (
+                  <>
+                    <UserCheck className="w-4 h-4" /> Terima
+                  </>
+                ) : friendship?.status === 'pending' ? (
+                  <>
+                    <Clock className="w-4 h-4" /> Menunggu
+                  </>
+                ) : (
+                  <>
+                    <UserPlus className="w-4 h-4" /> Berteman
+                  </>
+                )}
               </button>
               <button
                 onClick={() => void handleStartDm()}
                 disabled={dmBusy}
-                className="h-11 rounded-full bg-[#22B976] hover:bg-[#1FA86B] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_8px_22px_rgba(34,185,118,0.35)] transition-transform active:scale-[0.98] cursor-pointer"
+                className="h-11 px-4 rounded-full bg-[#22B976] hover:bg-[#1FA86B] text-white text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 shadow-[0_8px_22px_rgba(34,185,118,0.35)] transition-transform active:scale-[0.98] cursor-pointer"
               >
                 <MessageCircle className="w-4 h-4" />
                 Pesan
@@ -783,6 +1000,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
           {(
             [
               { id: 'shorts', label: 'Shorts', icon: Grid3X3, show: true },
+              { id: 'videos', label: 'Video', icon: PlayCircle, show: true },
               { id: 'posts', label: 'Diskusi', icon: MessageSquareText, show: true },
               { id: 'liked', label: 'Disukai', icon: Heart, show: isOwnProfile },
               { id: 'saved', label: 'Tersimpan', icon: Bookmark, show: isOwnProfile },
@@ -819,6 +1037,60 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
                 <div key={idx} className="aspect-[9/16] rounded-2xl bg-[#EEF6F1] animate-pulse" />
               ))}
             </div>
+          ) : activeTab === 'videos' ? (
+            videos.length === 0 ? (
+              <div className="py-12 text-center space-y-3">
+                <PlayCircle className="w-8 h-8 mx-auto text-[#9AB9A8]" />
+                <p className="text-sm font-bold text-[#0E241C]">Belum ada video</p>
+                {isOwnProfile && (
+                  <button
+                    onClick={() => onNavigate('media')}
+                    className="rpg-btn-primary px-5 py-2.5 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" /> Upload Video
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {videos.map((v) => (
+                  <div key={v.id} className="rounded-2xl overflow-hidden bg-white border border-black/7 flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('media')}
+                      className="relative aspect-video bg-[#0B1D16] w-full overflow-hidden cursor-pointer"
+                    >
+                      {v.thumbnailUrl ? (
+                        <SafeImage src={v.thumbnailUrl} alt={v.title} className="w-full h-full object-cover" />
+                      ) : (
+                        <RpgArtCard kind="music" title={v.title} compact className="w-full h-full" />
+                      )}
+                      {!v.isPublic && (
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-black/70 text-[#7BE4B2] text-[10px] font-bold">
+                          Privat
+                        </span>
+                      )}
+                    </button>
+                    <div className="p-3 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[#0D1612] truncate">{v.title}</p>
+                        <p className="text-[11px] text-[#58665F] capitalize">{v.mediaType}</p>
+                      </div>
+                      {(isOwnProfile || isStaff) && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ kind: 'video', id: v.id, title: v.title })}
+                          className="p-2 rounded-full text-[#8E9C95] hover:text-[#D70015] hover:bg-[#FF3B30]/10 cursor-pointer shrink-0"
+                          aria-label="Hapus video"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )
           ) : activeTab === 'posts' ? (
             posts.length === 0 ? (
               <div className="py-12 text-center space-y-2">
@@ -833,21 +1105,41 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
             ) : (
               <div className="divide-y divide-[#EEF5F1]">
                 {posts.map((post) => (
-                  <button
+                  <div
                     key={post.id}
-                    onClick={() => onNavigate('feed')}
-                    className="w-full text-left py-4 first:pt-1 last:pb-1 hover:bg-[#F7FCF9] px-2 -mx-2 rounded-2xl transition-colors cursor-pointer space-y-1.5"
+                    className="py-4 first:pt-1 last:pb-1 flex items-start justify-between gap-3"
                   >
-                    <div className="flex items-center justify-between gap-2 text-xs text-[#5F776D]">
-                      <span className="font-semibold text-[#1AA266]">{post.topic}</span>
-                      <span className="tabular-nums">
-                        {formatCount(post.likesCount)} suka · {formatCount(post.repliesCount)} balasan
-                      </span>
-                    </div>
-                    <p className="text-sm text-[#0E241C] leading-relaxed whitespace-pre-wrap break-words">
-                      {post.content}
-                    </p>
-                  </button>
+                    <button
+                      onClick={() => onNavigate('feed')}
+                      className="text-left flex-1 min-w-0 hover:opacity-80 cursor-pointer space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2 text-xs text-[#5F776D]">
+                        <span className="font-semibold text-[#1AA266]">{post.topic}</span>
+                        <span className="tabular-nums">
+                          {formatCount(post.likesCount)} suka · {formatCount(post.repliesCount)} balasan
+                        </span>
+                      </div>
+                      <p className="text-sm text-[#0E241C] leading-relaxed whitespace-pre-wrap break-words">
+                        {post.content}
+                      </p>
+                    </button>
+                    {(isOwnProfile || isStaff) && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setDeleteTarget({
+                            kind: 'post',
+                            id: post.id,
+                            title: post.content.slice(0, 40),
+                          })
+                        }
+                        className="p-2 rounded-full text-[#8E9C95] hover:text-[#D70015] hover:bg-[#FF3B30]/10 cursor-pointer shrink-0"
+                        aria-label="Hapus postingan"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             )
@@ -881,40 +1173,58 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
           ) : (
             <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
               {activeVideosList.map((video) => (
-                <button
+                <div
                   key={video.id}
-                  onClick={() => onNavigate('shorts', video.id)}
-                  className="text-left relative aspect-[9/16] rounded-xl sm:rounded-2xl overflow-hidden bg-[#0F3D2E] group cursor-pointer"
+                  className="relative aspect-[9/16] rounded-xl sm:rounded-2xl overflow-hidden bg-[#0F3D2E] group"
                 >
-                  {video.thumbnailUrl ? (
-                    <img
-                      src={video.thumbnailUrl}
-                      alt={video.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
-                    />
-                  ) : (
-                    <RpgArtCard
-                      kind="short"
-                      title={video.title}
-                      subtitle={video.category}
-                      compact
-                      className="w-full h-full"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
-                  <div className="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-1 text-white">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums drop-shadow">
-                      <Play className="w-3 h-3 fill-current" />
-                      {formatCount(video.viewsCount || video.likesCount || 0)}
-                    </span>
-                    {video.visibility !== 'public' && (
-                      <span className="text-[10px] text-[#7BE4B2] font-semibold capitalize">
-                        {video.visibility}
-                      </span>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('shorts', video.id)}
+                    className="w-full h-full block text-left cursor-pointer"
+                  >
+                    {video.thumbnailUrl ? (
+                      <img
+                        src={video.thumbnailUrl}
+                        alt={video.title}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
+                      />
+                    ) : (
+                      <RpgArtCard
+                        kind="short"
+                        title={video.title}
+                        subtitle={video.category}
+                        compact
+                        className="w-full h-full"
+                      />
                     )}
-                  </div>
-                </button>
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent pointer-events-none" />
+                    <div className="absolute bottom-2 left-2 right-2 flex items-end justify-between gap-1 text-white">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums drop-shadow">
+                        <Play className="w-3 h-3 fill-current" />
+                        {formatCount(video.viewsCount || video.likesCount || 0)}
+                      </span>
+                      {video.visibility !== 'public' && (
+                        <span className="text-[10px] text-[#7BE4B2] font-semibold capitalize">
+                          {video.visibility}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                  {activeTab === 'shorts' && (isOwnProfile || isStaff) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setDeleteTarget({ kind: 'short', id: video.id, title: video.title });
+                      }}
+                      className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/65 hover:bg-[#D70015] text-white flex items-center justify-center shadow-md cursor-pointer transition-colors"
+                      aria-label="Hapus Short"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               ))}
             </div>
           )}
@@ -923,8 +1233,8 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
 
       {/* Edit Profile & Notification Settings Modal (Owner Only) */}
       {editOpen && isOwnProfile && (
-        <div className="fixed inset-0 z-50 bg-black/28 backdrop-blur-md flex items-end sm:items-center justify-center p-2.5 sm:p-4">
-          <div className="liquid-glass-sheet w-full sm:max-w-lg rounded-[34px] sm:rounded-[30px] overflow-hidden max-h-[90vh] flex flex-col fx-sheet-enter">
+        <div className="fixed inset-0 z-[90] bg-black/28 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="liquid-glass-sheet w-full sm:max-w-lg rounded-t-[34px] sm:rounded-[30px] overflow-hidden max-h-[92dvh] flex flex-col fx-sheet-enter">
             <div className="w-10 h-[5px] rounded-full bg-black/18 mx-auto mt-2.5 sm:hidden" />
 
             <div className="px-5 py-3.5 border-b border-black/8 flex items-center justify-between gap-3">
@@ -959,7 +1269,7 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
               </div>
             </div>
 
-            <div className="p-6 overflow-y-auto flex-1">
+            <div className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto flex-1">
               {editTab === 'profile' ? (
                 <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-4">
                   <div className="flex items-center gap-4">
@@ -1141,6 +1451,23 @@ export function ProfileView({ targetUid, onBack, onNavigate }: ProfileViewProps)
             </div>
           </div>
         </div>
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title={
+            deleteTarget.kind === 'short'
+              ? 'Hapus Short?'
+              : deleteTarget.kind === 'video'
+              ? 'Hapus Video?'
+              : 'Hapus Postingan?'
+          }
+          description={`"${deleteTarget.title}" akan dihapus permanen.`}
+          confirmLabel="Hapus Permanen"
+          busy={deleting}
+          onConfirm={() => void handleConfirmDeleteContent()}
+          onCancel={() => !deleting && setDeleteTarget(null)}
+        />
       )}
     </div>
   );

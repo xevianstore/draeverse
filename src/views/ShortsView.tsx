@@ -16,11 +16,15 @@ import {
 } from 'firebase/firestore';
 import {
   Bookmark,
+  BookmarkPlus,
   Camera,
   ChevronDown,
   ChevronUp,
+  Copy,
+  ExternalLink,
   Flag,
   Heart,
+  Loader2,
   MessageCircle,
   MoreHorizontal,
   Music,
@@ -29,19 +33,28 @@ import {
   Plus,
   Search,
   Send,
-  Share2,
+  Trash2,
+  User,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ReportModal } from '../components/ReportModal';
 import { RpgArtCard, RpgPanel } from '../components/RpgUi';
 import { ShortUploadModal } from '../components/ShortUploadModal';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { useUploads } from '../context/UploadContext';
+import { useYouTube } from '../context/YouTubeContext';
 import { BRAND_INFO } from '../lib/assets';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  extractTikTokVideoId,
+  getTikTokPlayerUrl,
+  getTikTokWatchUrl,
+} from '../lib/tiktok';
 import {
   formatCount,
   LIMITS,
@@ -52,6 +65,11 @@ import {
   VideoComment,
 } from '../lib/types';
 
+type FeedShortItem = ShortVideo & {
+  isExternalFeed?: boolean;
+  tikTokId?: string;
+};
+
 export function ShortsView({
   initialVideoId,
   onNavigate,
@@ -59,8 +77,16 @@ export function ShortsView({
   initialVideoId?: string;
   onNavigate?: (route: NavRoute, refId?: string) => void;
 }) {
-  const { user, profile, signIn, followedUids, toggleFollow } = useAuth();
+  const { user, profile, isStaff, signIn, followedUids, toggleFollow } = useAuth();
+  const { lastCompletedShortAt } = useUploads();
+  const {
+    tiktokShorts,
+    loadingDiscoverShorts: loadingFeedShorts,
+    activeShortQuery,
+    searchShorts,
+  } = useYouTube();
   const { showToast } = useToast();
+
   const [videos, setVideos] = useState<ShortVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState<'All' | ShortCategory>('All');
@@ -72,9 +98,13 @@ export function ShortsView({
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [bookmarkedIds, setBookmarkedIds] = useState<Set<string>>(new Set());
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [savingId, setSavingId] = useState<string | null>(null);
   const [commentTarget, setCommentTarget] = useState<ShortVideo | null>(null);
   const [comments, setComments] = useState<VideoComment[]>([]);
   const [commentDraft, setCommentDraft] = useState('');
+  const [menuTarget, setMenuTarget] = useState<FeedShortItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ShortVideo | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [reportTarget, setReportTarget] = useState<ShortVideo | null>(null);
   const feedRef = useRef<HTMLDivElement | null>(null);
   const videoRefs = useRef<Map<string, HTMLVideoElement>>(new Map());
@@ -111,24 +141,89 @@ export function ShortsView({
 
   useEffect(() => {
     void loadShorts();
-  }, [user?.uid]);
+  }, [user?.uid, lastCompletedShortAt]);
+
+  // Debounced tag search for live vertical Shorts
+  useEffect(() => {
+    const clean = search.trim().replace(/^#/, '');
+    const timer = window.setTimeout(() => {
+      if (clean.length >= 2) {
+        void searchShorts(clean);
+      } else if (clean.length === 0 && activeShortQuery) {
+        void searchShorts(categoryFilter === 'All' ? '' : categoryFilter);
+      }
+    }, 550);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   const term = search.trim().toLowerCase().replace(/^#/, '');
-  const filteredVideos = videos
-    .filter((v) => categoryFilter === 'All' || v.category === categoryFilter)
+  const savedTikTokIds = new Set<string>();
+  const savedFeedItems: FeedShortItem[] = videos.map((v) => {
+    const tkId = extractTikTokVideoId(v.videoUrl);
+    if (tkId) savedTikTokIds.add(tkId);
+    return {
+      ...v,
+      tikTokId: tkId || undefined,
+      isExternalFeed: false,
+    };
+  });
+
+  const externalFeedItems: FeedShortItem[] = tiktokShorts
+    .filter((s) => !savedTikTokIds.has(s.videoId))
+    .map((s) => ({
+      id: `tk_${s.videoId}`,
+      creatorUid: '',
+      creatorName: `@${s.authorHandle}`,
+      creatorHandle: s.authorHandle,
+      creatorAvatar: '',
+      title: s.title,
+      caption: '',
+      category: 'Entertainment',
+      hashtags: [],
+      videoUrl: s.watchUrl || getTikTokWatchUrl(s.videoId, s.authorHandle),
+      thumbnailUrl: s.coverUrl || '',
+      durationSec: 30,
+      visibility: 'public',
+      isTrending: s.playCount > 1_000_000,
+      isFeatured: false,
+      likesCount: 0,
+      commentsCount: 0,
+      bookmarksCount: 0,
+      viewsCount: s.playCount || 0,
+      isExternalFeed: true,
+      tikTokId: s.videoId,
+    }));
+
+  const combinedVideos: FeedShortItem[] = [...savedFeedItems, ...externalFeedItems];
+
+  const filteredVideos = combinedVideos
+    .filter((v) => {
+      if (v.isExternalFeed) return true;
+      return categoryFilter === 'All' || v.category === categoryFilter;
+    })
     .filter(
       (v) =>
         !term ||
+        v.isExternalFeed ||
         v.title.toLowerCase().includes(term) ||
         (v.caption || '').toLowerCase().includes(term) ||
         (v.hashtags || []).some((h) => h.toLowerCase().includes(term)) ||
-        v.creatorHandle.toLowerCase().includes(term)
+        v.creatorHandle.toLowerCase().includes(term) ||
+        v.creatorName.toLowerCase().includes(term)
     )
-    .sort((a, b) =>
-      mode === 'trending'
-        ? Number(b.isTrending) - Number(a.isTrending) || b.likesCount - a.likesCount
-        : (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0)
-    );
+    .sort((a, b) => {
+      if (mode === 'trending') {
+        return (
+          Number(b.isTrending) - Number(a.isTrending) ||
+          (b.viewsCount || 0) - (a.viewsCount || 0) ||
+          b.likesCount - a.likesCount
+        );
+      }
+      const timeA = a.createdAt?.toMillis?.() || 0;
+      const timeB = b.createdAt?.toMillis?.() || 0;
+      if (timeA !== timeB) return timeB - timeA;
+      return 0;
+    });
 
   useEffect(() => {
     if (!initialVideoId || !filteredVideos.length) return;
@@ -255,7 +350,7 @@ export function ShortsView({
         setVideos((prev) =>
           prev.map((v) => (v.id === video.id ? { ...v, bookmarksCount: Math.max(0, v.bookmarksCount - 1) } : v))
         );
-        showToast('Removed from saved favorites.', 'info');
+        showToast('Dihapus dari tersimpan.', 'info');
       } else {
         await setDoc(doc(db, 'videoBookmarks', bmId), {
           videoId: video.id,
@@ -267,7 +362,7 @@ export function ShortsView({
         setVideos((prev) =>
           prev.map((v) => (v.id === video.id ? { ...v, bookmarksCount: v.bookmarksCount + 1 } : v))
         );
-        showToast('Saved to favorites.', 'success');
+        showToast('Disimpan ke favorit.', 'success');
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `videoBookmarks/${bmId}`);
@@ -285,7 +380,7 @@ export function ShortsView({
       await addDoc(collection(db, 'videoComments'), {
         videoId: commentTarget.id,
         authorUid: user.uid,
-        authorName: (profile?.displayName || user.displayName || 'Member').slice(0, 80),
+        authorName: (profile?.displayName || user.displayName || 'Anggota').slice(0, 80),
         authorAvatar: profile?.avatarUrl || user.photoURL || '',
         text: commentDraft.trim().slice(0, LIMITS.COMMENT_MAX),
         createdAt: serverTimestamp(),
@@ -300,13 +395,74 @@ export function ShortsView({
     }
   };
 
-  const handleShare = async (video: ShortVideo) => {
-    const shareUrl = `${window.location.origin}?view=shorts&id=${video.id}`;
+  const handleShare = async (video: FeedShortItem) => {
+    const shareUrl =
+      video.isExternalFeed && video.videoUrl
+        ? video.videoUrl
+        : `${window.location.origin}?view=shorts&id=${video.id}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      showToast('Short link copied to clipboard.', 'success');
+      showToast('Tautan Short disalin.', 'success');
     } catch {
-      showToast('Unable to copy link.', 'error');
+      showToast('Gagal menyalin tautan.', 'error');
+    }
+  };
+
+  const handleSaveExternalShort = async (video: FeedShortItem) => {
+    if (!user) {
+      await signIn();
+      return;
+    }
+    if (!video.tikTokId) return;
+    setSavingId(video.tikTokId);
+    try {
+      await addDoc(collection(db, 'shortVideos'), {
+        creatorUid: user.uid,
+        creatorName: (profile?.displayName || user.displayName || 'Kreator').slice(0, 80),
+        creatorHandle: (profile?.username || 'kreator').slice(0, 40),
+        creatorAvatar: profile?.avatarUrl || user.photoURL || '',
+        communityId: profile?.communityId || '',
+        title: video.title.slice(0, LIMITS.TITLE_MAX),
+        caption: `Kreator asli: @${video.creatorHandle}`.slice(0, LIMITS.CAPTION_MAX),
+        category: 'Entertainment',
+        hashtags: ['shorts'],
+        musicTitle: '',
+        videoUrl: video.videoUrl || getTikTokWatchUrl(video.tikTokId, video.creatorHandle),
+        thumbnailUrl: video.thumbnailUrl || '',
+        storagePath: '',
+        durationSec: 30,
+        visibility: 'public',
+        isTrending: false,
+        isFeatured: false,
+        likesCount: 0,
+        commentsCount: 0,
+        bookmarksCount: 0,
+        viewsCount: video.viewsCount || 0,
+        createdAt: serverTimestamp(),
+      });
+      showToast('Short disimpan! Sekarang bisa disukai & dikomentari.', 'success');
+      await loadShorts();
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'shortVideos');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleDeleteShort = async (video: ShortVideo) => {
+    if (!user || (!isStaff && user.uid !== video.creatorUid)) return;
+    setDeleting(true);
+    try {
+      await deleteDoc(doc(db, 'shortVideos', video.id));
+      setVideos((prev) => prev.filter((v) => v.id !== video.id));
+      setActiveIndex(0);
+      setDeleteTarget(null);
+      setMenuTarget(null);
+      showToast('Short berhasil dihapus.', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `shortVideos/${video.id}`);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -330,11 +486,21 @@ export function ShortsView({
               >
                 Shorts
               </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('music')}
+                className="px-3 py-1.5 rounded-full text-xs font-semibold text-[#5F776D] hover:text-[#0E241C] cursor-pointer transition-colors"
+              >
+                Musik
+              </button>
             </div>
           )}
           <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#E2EFE7] shadow-sm shrink-0">
             <button
-              onClick={() => setMode('forYou')}
+              onClick={() => {
+                setMode('forYou');
+                setActiveIndex(0);
+              }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 mode === 'forYou'
                   ? 'bg-[#0F3D2E] text-white'
@@ -344,7 +510,11 @@ export function ShortsView({
               Untuk Kamu
             </button>
             <button
-              onClick={() => setMode('trending')}
+              onClick={() => {
+                setMode('trending');
+                setActiveIndex(0);
+                void searchShorts('trending');
+              }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
                 mode === 'trending'
                   ? 'bg-[#22B976] text-white'
@@ -360,6 +530,8 @@ export function ShortsView({
               onClick={() => {
                 setCategoryFilter(cat);
                 setActiveIndex(0);
+                setSearch('');
+                void searchShorts(cat === 'All' ? '' : cat);
               }}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                 categoryFilter === cat
@@ -373,16 +545,23 @@ export function ShortsView({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative flex-1 sm:w-56">
-            <Search className="w-3.5 h-3.5 text-[#5F776D] absolute left-3 top-1/2 -translate-y-1/2" />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              setActiveIndex(0);
+              void searchShorts(search.trim().replace(/^#/, ''), true);
+            }}
+            className="relative flex-1 sm:w-52"
+          >
+            <Search className="w-3.5 h-3.5 text-[#5F776D] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari video atau #tag"
+              placeholder="Cari #tag atau topik..."
               className="rpg-input w-full pl-8 pr-3 py-2 text-xs bg-white"
             />
-          </div>
+          </form>
           <button
             onClick={() => {
               if (!user) void signIn();
@@ -398,22 +577,20 @@ export function ShortsView({
 
       {/* Main Video Stage */}
       <div className="flex-1 min-h-0 flex items-center justify-center gap-5 relative pb-2">
-        {loading ? (
-          <div className="w-full max-w-[400px] aspect-[9/16] max-h-[76vh] rounded-3xl bg-[#E6F4EC] animate-pulse" />
+        {(loading && filteredVideos.length === 0) || (loadingFeedShorts && filteredVideos.length === 0) ? (
+          <div className="w-full max-w-[400px] aspect-[9/16] max-h-[76vh] rounded-3xl bg-[#E6F4EC] flex items-center justify-center animate-pulse">
+            <Loader2 className="w-7 h-7 text-[#18A96A] animate-spin" />
+          </div>
         ) : filteredVideos.length === 0 ? (
           <RpgPanel variant="gold" className="w-full max-w-2xl p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-center mx-4">
             <div className="aspect-[9/16] max-h-[320px] w-full mx-auto rounded-3xl overflow-hidden bg-[#E6F4EC]">
               <RpgArtCard kind="short" title="DRAEVERSE Shorts" subtitle={BRAND_INFO.parentCompany} className="w-full h-full" />
             </div>
             <div className="space-y-3.5">
-              <p className="text-xs font-semibold text-[#1AA266]">
-                Video Vertikal
-              </p>
-              <h2 className="text-2xl font-bold text-[#0E241C]">
-                Bagikan Short Pertamamu
-              </h2>
+              <p className="text-xs font-semibold text-[#1AA266]">Video Vertikal</p>
+              <h2 className="text-2xl font-bold text-[#0E241C]">Bagikan Short Pertamamu</h2>
               <p className="text-sm text-[#5F776D] leading-relaxed">
-                Belum ada video vertikal yang sesuai filter ini. Unggah klip MP4 atau WebM (maks 180 detik) untuk komunitas {BRAND_INFO.parentCompany}.
+                Belum ada video pendek yang sesuai topik ini. Coba ganti kategori atau unggah klip pertamamu.
               </p>
               <button
                 onClick={() => {
@@ -438,20 +615,55 @@ export function ShortsView({
                   setActiveIndex(idx);
                 }
               }}
-              className="shorts-snap h-[calc(100vh-205px)] md:h-full w-full max-w-[430px] overflow-y-auto rounded-none md:rounded-[28px] border-0 md:border md:border-[#DCECE3] bg-[#0B1D16] shadow-[0_18px_48px_rgba(15,61,46,0.18)]"
+              className="shorts-snap h-[calc(100dvh-250px)] md:h-full w-full max-w-[430px] overflow-y-auto rounded-none md:rounded-[28px] border-0 md:border md:border-[#DCECE3] bg-[#0B1D16] shadow-[0_18px_48px_rgba(15,61,46,0.18)]"
             >
-              {filteredVideos.map((video) => {
+              {filteredVideos.map((video, idx) => {
+                const isActive = idx === activeIndex;
                 const isPaused = pausedIds.has(video.id);
                 const isLiked = likedIds.has(video.id);
                 const isSaved = bookmarkedIds.has(video.id);
-                const isFollowing = followedUids.has(video.creatorUid);
+                const isFollowing = video.creatorUid ? followedUids.has(video.creatorUid) : false;
+                const tkId = video.tikTokId || extractTikTokVideoId(video.videoUrl);
 
                 return (
                   <div
                     key={video.id}
                     className="shorts-snap-item relative h-full w-full flex items-center justify-center bg-[#0B1D16] overflow-hidden"
                   >
-                    {video.videoUrl ? (
+                    {tkId ? (
+                      isActive ? (
+                        <iframe
+                          key={`tk_iframe_${video.id}_${muted ? 'm' : 'u'}`}
+                          src={getTikTokPlayerUrl(tkId, {
+                            autoplay: !isPaused,
+                            muted,
+                            loop: true,
+                          })}
+                          title={video.title}
+                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen"
+                          allowFullScreen
+                          className="w-full h-full border-0 bg-black"
+                        />
+                      ) : (
+                        <div className="relative w-full h-full bg-black">
+                          {video.thumbnailUrl ? (
+                            <img
+                              src={video.thumbnailUrl}
+                              alt={video.title}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <RpgArtCard kind="short" title={video.title} subtitle="Shorts" className="w-full h-full" />
+                          )}
+                          <div className="absolute inset-0 flex items-center justify-center bg-black/25">
+                            <div className="w-14 h-14 rounded-full bg-white/90 text-[#0D1612] flex items-center justify-center shadow-xl">
+                              <Play className="w-6 h-6 fill-current ml-0.5" />
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    ) : video.videoUrl ? (
                       <video
                         ref={(el) => {
                           if (el) videoRefs.current.set(video.id, el);
@@ -475,15 +687,15 @@ export function ShortsView({
                       <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
                     )}
 
-                    <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/45 to-transparent" />
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/55 to-transparent" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/78 via-black/22 to-transparent" />
 
-                    {/* Top Floating Controls (Matches reference player) */}
-                    <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between gap-2 z-20">
+                    {/* Top Floating Controls */}
+                    <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between gap-2 z-20 pointer-events-none">
                       <button
                         type="button"
                         onClick={() => setMuted((m) => !m)}
-                        className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
+                        className="pointer-events-auto w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
                         aria-label={muted ? 'Aktifkan suara' : 'Bisukan video'}
                       >
                         {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -495,14 +707,14 @@ export function ShortsView({
                           if (!user) void signIn();
                           else setUploadOpen(true);
                         }}
-                        className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
+                        className="pointer-events-auto w-10 h-10 rounded-full bg-white/25 backdrop-blur-xl border border-white/30 text-white flex items-center justify-center hover:bg-white/35 cursor-pointer transition-colors"
                         aria-label="Buat Short baru"
                       >
                         <Camera className="w-4 h-4" />
                       </button>
                     </div>
 
-                    {isPaused && (
+                    {!tkId && isPaused && (
                       <button
                         onClick={() => handleTogglePlay(video.id)}
                         className="absolute inset-0 flex items-center justify-center bg-black/20 cursor-pointer z-10"
@@ -514,96 +726,150 @@ export function ShortsView({
                       </button>
                     )}
 
-                    {/* Frosted Translucent Right Action Dock (Iconic social style) */}
-                    <div className="absolute right-3 bottom-20 z-20 flex flex-col items-center gap-3.5 px-2 py-3.5 rounded-[26px] bg-white/75 backdrop-blur-2xl border border-white/60 shadow-[0_12px_32px_rgba(0,0,0,0.22)] text-[#0D1612]">
+                    {/* Frosted Right Action Dock */}
+                    <div className="absolute right-3 bottom-20 z-20 flex flex-col items-center gap-3.5 px-2 py-3.5 rounded-[26px] bg-white/78 backdrop-blur-2xl border border-white/60 shadow-[0_12px_32px_rgba(0,0,0,0.22)] text-[#0D1612]">
                       <button
-                        onClick={() => setReportTarget(video)}
+                        onClick={() => setMenuTarget(video)}
                         className="w-8 h-8 rounded-full hover:bg-black/8 flex items-center justify-center text-[#0D1612]/80 cursor-pointer"
-                        aria-label="Opsi & Laporkan"
+                        aria-label="Opsi Short"
                       >
                         <MoreHorizontal className="w-5 h-5" />
                       </button>
 
-                      <button
-                        onClick={() => void handleToggleLike(video)}
-                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
-                      >
-                        <Heart
-                          className={`w-6 h-6 transition-colors ${
-                            isLiked ? 'fill-[#FF3B30] text-[#FF3B30]' : 'text-[#0D1612]'
-                          }`}
-                        />
-                        <span className="text-[10.5px] font-bold tabular-nums">
-                          {formatCount(video.likesCount)}
-                        </span>
-                      </button>
+                      {video.isExternalFeed ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={savingId === video.tikTokId}
+                            onClick={() => void handleSaveExternalShort(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform disabled:opacity-50"
+                            aria-label="Simpan Short"
+                          >
+                            <BookmarkPlus className="w-6 h-6 text-[#0F3D2E]" />
+                            <span className="text-[10px] font-bold">Simpan</span>
+                          </button>
 
-                      <button
-                        onClick={() => setCommentTarget(video)}
-                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
-                      >
-                        <MessageCircle className="w-6 h-6 text-[#0D1612]" />
-                        <span className="text-[10.5px] font-bold tabular-nums">
-                          {formatCount(video.commentsCount)}
-                        </span>
-                      </button>
+                          <button
+                            onClick={() => void handleShare(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                            aria-label="Bagikan video"
+                          >
+                            <Send className="w-[22px] h-[22px] text-[#0D1612]" />
+                            <span className="text-[10px] font-bold">Bagikan</span>
+                          </button>
 
-                      <button
-                        onClick={() => void handleShare(video)}
-                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
-                        aria-label="Bagikan video"
-                      >
-                        <Send className="w-[22px] h-[22px] text-[#0D1612]" />
-                        <span className="text-[10px] font-bold">Bagikan</span>
-                      </button>
+                          {video.videoUrl && (
+                            <a
+                              href={video.videoUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                              aria-label="Buka sumber asli"
+                            >
+                              <ExternalLink className="w-5 h-5 text-[#0D1612]" />
+                              <span className="text-[10px] font-bold">Asli</span>
+                            </a>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={() => void handleToggleLike(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                          >
+                            <Heart
+                              className={`w-6 h-6 transition-colors ${
+                                isLiked ? 'fill-[#FF3B30] text-[#FF3B30]' : 'text-[#0D1612]'
+                              }`}
+                            />
+                            <span className="text-[10.5px] font-bold tabular-nums">
+                              {formatCount(video.likesCount)}
+                            </span>
+                          </button>
 
-                      <button
-                        onClick={() => void handleToggleBookmark(video)}
-                        className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
-                      >
-                        <Bookmark
-                          className={`w-6 h-6 transition-colors ${
-                            isSaved ? 'fill-[#18A96A] text-[#18A96A]' : 'text-[#0D1612]'
-                          }`}
-                        />
-                        <span className="text-[10.5px] font-bold tabular-nums">
-                          {formatCount(video.bookmarksCount)}
-                        </span>
-                      </button>
+                          <button
+                            onClick={() => setCommentTarget(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                          >
+                            <MessageCircle className="w-6 h-6 text-[#0D1612]" />
+                            <span className="text-[10.5px] font-bold tabular-nums">
+                              {formatCount(video.commentsCount)}
+                            </span>
+                          </button>
 
-                      <button
-                        onClick={() => handleTogglePlay(video.id)}
-                        className="w-8 h-8 rounded-full bg-[#0D1612] text-white flex items-center justify-center shadow-sm cursor-pointer"
-                        aria-label={isPaused ? 'Putar' : 'Jeda'}
-                      >
-                        {isPaused ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
-                      </button>
+                          <button
+                            onClick={() => void handleShare(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                            aria-label="Bagikan video"
+                          >
+                            <Send className="w-[22px] h-[22px] text-[#0D1612]" />
+                            <span className="text-[10px] font-bold">Bagikan</span>
+                          </button>
+
+                          <button
+                            onClick={() => void handleToggleBookmark(video)}
+                            className="flex flex-col items-center gap-0.5 cursor-pointer active:scale-90 transition-transform"
+                          >
+                            <Bookmark
+                              className={`w-6 h-6 transition-colors ${
+                                isSaved ? 'fill-[#18A96A] text-[#18A96A]' : 'text-[#0D1612]'
+                              }`}
+                            />
+                            <span className="text-[10.5px] font-bold tabular-nums">
+                              {formatCount(video.bookmarksCount)}
+                            </span>
+                          </button>
+
+                          {!tkId && (
+                            <button
+                              onClick={() => handleTogglePlay(video.id)}
+                              className="w-8 h-8 rounded-full bg-[#0D1612] text-white flex items-center justify-center shadow-sm cursor-pointer"
+                              aria-label={isPaused ? 'Putar' : 'Jeda'}
+                            >
+                              {isPaused ? <Play className="w-3.5 h-3.5 fill-current ml-0.5" /> : <Pause className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </>
+                      )}
                     </div>
 
                     {/* Bottom Creator & Caption Overlay */}
-                    <div className="absolute left-3.5 right-[76px] bottom-20 z-20 text-white space-y-1.5">
-                      <div className="flex items-center gap-2.5">
-                        <button
-                          type="button"
-                          onClick={() => onNavigate?.('profile', video.creatorUid)}
-                          className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
-                        >
-                          <SafeImage
-                            src={video.creatorAvatar}
-                            alt={video.creatorName}
-                            fallbackTitle={video.creatorName}
-                            className="w-10 h-10 rounded-full object-cover ring-2 ring-white/85 shrink-0"
-                          />
+                    <div className="pointer-events-none absolute left-3.5 right-[76px] bottom-20 z-20 text-white space-y-1.5">
+                      <div className="flex items-center gap-2.5 pointer-events-auto">
+                        {video.creatorUid ? (
+                          <button
+                            type="button"
+                            onClick={() => onNavigate?.('profile', video.creatorUid)}
+                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
+                          >
+                            <SafeImage
+                              src={video.creatorAvatar}
+                              alt={video.creatorName}
+                              fallbackTitle={video.creatorName}
+                              className="w-10 h-10 rounded-full object-cover ring-2 ring-white/85 shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-[14px] font-bold truncate drop-shadow hover:underline">
+                                {video.creatorName}
+                              </p>
+                              <p className="text-[11px] text-white/85 truncate">
+                                @{video.creatorHandle}
+                              </p>
+                            </div>
+                          </button>
+                        ) : (
                           <div className="min-w-0">
-                            <p className="text-[14px] font-bold truncate drop-shadow hover:underline">
-                              {video.creatorName}
-                            </p>
-                            <p className="text-[11px] text-white/85 truncate">
+                            <p className="text-[14px] font-bold truncate drop-shadow">
                               @{video.creatorHandle}
                             </p>
+                            {video.viewsCount > 0 && (
+                              <p className="text-[11px] text-white/85 tabular-nums">
+                                {formatCount(video.viewsCount)} tayangan
+                              </p>
+                            )}
                           </div>
-                        </button>
-                        {user?.uid !== video.creatorUid && (
+                        )}
+                        {video.creatorUid && user?.uid !== video.creatorUid && (
                           <button
                             onClick={() => {
                               if (!user) void signIn();
@@ -620,11 +886,11 @@ export function ShortsView({
                       <p className="text-[13.5px] font-semibold leading-snug drop-shadow line-clamp-2">
                         {video.title}
                       </p>
-                      {video.caption && (
+                      {video.caption && !tkId && (
                         <p className="text-[12px] text-white/85 line-clamp-2">{video.caption}</p>
                       )}
                       {video.hashtags && video.hashtags.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5 text-[11.5px] text-[#7BE4B2] font-medium">
+                        <div className="pointer-events-auto flex flex-wrap gap-1.5 text-[11.5px] text-[#7BE4B2] font-medium">
                           {video.hashtags.map((tag) => (
                             <button
                               key={tag}
@@ -643,19 +909,35 @@ export function ShortsView({
                       )}
                     </div>
 
-                    {/* Floating Bottom Quick Comment Bar (matches reference) */}
+                    {/* Bottom Quick Action Bar */}
                     <div className="absolute inset-x-3 bottom-3 z-20 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setCommentTarget(video)}
-                        className="flex-1 h-11 px-4 rounded-full bg-white/92 backdrop-blur-xl text-[#4B5A53] text-[13px] font-medium flex items-center justify-between shadow-[0_8px_22px_rgba(0,0,0,0.18)] cursor-pointer hover:bg-white transition-colors"
-                      >
-                        <span className="inline-flex items-center gap-2 truncate">
-                          <MessageCircle className="w-4 h-4 text-[#0D1612]" />
-                          Tulis komentar...
-                        </span>
-                        <Send className="w-4 h-4 text-[#0D1612] shrink-0" />
-                      </button>
+                      {video.isExternalFeed ? (
+                        <button
+                          type="button"
+                          disabled={savingId === video.tikTokId}
+                          onClick={() => void handleSaveExternalShort(video)}
+                          className="flex-1 h-11 px-4 rounded-full bg-white/92 backdrop-blur-xl text-[#0D1612] text-[13px] font-bold flex items-center justify-between shadow-[0_8px_22px_rgba(0,0,0,0.18)] cursor-pointer hover:bg-white transition-colors"
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            <BookmarkPlus className="w-4 h-4 text-[#18A96A]" />
+                            {savingId === video.tikTokId
+                              ? 'Menyimpan...'
+                              : 'Simpan untuk suka & komentar'}
+                          </span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setCommentTarget(video)}
+                          className="flex-1 h-11 px-4 rounded-full bg-white/92 backdrop-blur-xl text-[#4B5A53] text-[13px] font-medium flex items-center justify-between shadow-[0_8px_22px_rgba(0,0,0,0.18)] cursor-pointer hover:bg-white transition-colors"
+                        >
+                          <span className="inline-flex items-center gap-2 truncate">
+                            <MessageCircle className="w-4 h-4 text-[#0D1612]" />
+                            Tulis komentar...
+                          </span>
+                          <Send className="w-4 h-4 text-[#0D1612] shrink-0" />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -690,56 +972,164 @@ export function ShortsView({
 
       {/* Comments Drawer */}
       {commentTarget && (
-        <div className="fixed inset-0 z-[70] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-end md:items-center justify-center md:justify-end p-0 md:p-6">
-          <RpgPanel variant="gold" className="w-full md:w-96 h-[70vh] md:h-[80vh] flex flex-col overflow-hidden shadow-2xl rounded-b-none md:rounded-3xl">
-            <div className="px-5 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
-              <h3 className="text-lg font-bold text-[#0E241C]">
-                Komentar <span className="font-mono text-sm text-[#1AA266] tabular-nums">({formatCount(comments.length)})</span>
-              </h3>
-              <button
-                onClick={() => setCommentTarget(null)}
-                className="p-1.5 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
-                aria-label="Tutup komentar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {comments.length === 0 ? (
-                <p className="text-sm text-[#5F776D] text-center py-8">Jadilah yang pertama berkomentar.</p>
-              ) : (
-                comments.map((c) => (
-                  <div key={c.id} className="flex items-start gap-3">
-                    <SafeImage
-                      src={c.authorAvatar}
-                      alt={c.authorName}
-                      className="w-8 h-8 rounded-full object-cover border border-[#E2EFE7] shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#0F3D2E]">{c.authorName}</p>
-                      <p className="text-sm text-[#2A4238] leading-snug mt-0.5 break-words">{c.text}</p>
+        <div
+          className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-end md:items-center justify-center md:justify-end p-0 md:p-6"
+          onClick={() => setCommentTarget(null)}
+        >
+          <div onClick={(e) => e.stopPropagation()} className="w-full md:w-96">
+            <RpgPanel
+              variant="gold"
+              className="w-full h-[72dvh] md:h-[80vh] flex flex-col overflow-hidden shadow-2xl rounded-b-none rounded-t-[28px] md:rounded-3xl"
+            >
+              <div className="px-5 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
+                <h3 className="text-lg font-bold text-[#0E241C]">
+                  Komentar <span className="font-mono text-sm text-[#1AA266] tabular-nums">({formatCount(comments.length)})</span>
+                </h3>
+                <button
+                  onClick={() => setCommentTarget(null)}
+                  className="p-1.5 rounded-full text-[#5F776D] hover:text-[#0E241C] hover:bg-[#EFF7F2] cursor-pointer"
+                  aria-label="Tutup komentar"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {comments.length === 0 ? (
+                  <p className="text-sm text-[#5F776D] text-center py-8">Jadilah yang pertama berkomentar.</p>
+                ) : (
+                  comments.map((c) => (
+                    <div key={c.id} className="flex items-start gap-3">
+                      <SafeImage
+                        src={c.authorAvatar}
+                        alt={c.authorName}
+                        className="w-8 h-8 rounded-full object-cover border border-[#E2EFE7] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#0F3D2E]">{c.authorName}</p>
+                        <p className="text-sm text-[#2A4238] leading-snug mt-0.5 break-words">{c.text}</p>
+                      </div>
                     </div>
-                  </div>
-                ))
+                  ))
+                )}
+              </div>
+              <form
+                onSubmit={handlePostComment}
+                className="p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-[#E2EFE7] flex items-center gap-2 bg-white"
+              >
+                <input
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  maxLength={LIMITS.COMMENT_MAX}
+                  placeholder={user ? 'Tulis komentar...' : 'Masuk untuk berkomentar'}
+                  className="rpg-input flex-1 px-3.5 py-2 text-sm"
+                />
+                <button
+                  type="submit"
+                  className="rpg-btn-primary w-10 h-10 flex items-center justify-center cursor-pointer"
+                  aria-label="Kirim komentar"
+                >
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </RpgPanel>
+          </div>
+        </div>
+      )}
+
+      {/* Action Sheet Options Menu */}
+      {menuTarget && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/38 backdrop-blur-sm flex items-end sm:items-center justify-center p-2.5 sm:p-4"
+          onClick={() => setMenuTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="liquid-glass-sheet w-full sm:max-w-sm rounded-[28px] p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-2 fx-sheet-enter"
+          >
+            <div className="w-10 h-[4px] rounded-full bg-black/15 mx-auto mb-1" />
+            <div className="px-2 pb-1">
+              <p className="text-sm font-bold text-[#0D1612] truncate">{menuTarget.title}</p>
+              <p className="text-[11.5px] text-[#58665F] truncate">@{menuTarget.creatorHandle}</p>
+            </div>
+            <div className="liquid-glass-card rounded-[20px] overflow-hidden divide-y divide-black/7">
+              <button
+                onClick={() => {
+                  void handleShare(menuTarget);
+                  setMenuTarget(null);
+                }}
+                className="w-full px-4 h-12 flex items-center gap-3 text-sm font-medium text-[#0D1612] hover:bg-black/5 cursor-pointer"
+              >
+                <Copy className="w-4 h-4 text-[#18A96A]" />
+                Salin Tautan
+              </button>
+              {menuTarget.videoUrl && (
+                <a
+                  href={menuTarget.videoUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setMenuTarget(null)}
+                  className="w-full px-4 h-12 flex items-center gap-3 text-sm font-medium text-[#0D1612] hover:bg-black/5 cursor-pointer"
+                >
+                  <ExternalLink className="w-4 h-4 text-[#0F3D2E]" />
+                  Buka Sumber Asli
+                </a>
+              )}
+              {menuTarget.isExternalFeed && (
+                <button
+                  onClick={() => {
+                    void handleSaveExternalShort(menuTarget);
+                    setMenuTarget(null);
+                  }}
+                  className="w-full px-4 h-12 flex items-center gap-3 text-sm font-semibold text-[#0F3D2E] hover:bg-black/5 cursor-pointer"
+                >
+                  <BookmarkPlus className="w-4 h-4 text-[#18A96A]" />
+                  Simpan ke DRAEVERSE
+                </button>
+              )}
+              {!menuTarget.isExternalFeed && menuTarget.creatorUid && (
+                <button
+                  onClick={() => {
+                    onNavigate?.('profile', menuTarget.creatorUid);
+                    setMenuTarget(null);
+                  }}
+                  className="w-full px-4 h-12 flex items-center gap-3 text-sm font-medium text-[#0D1612] hover:bg-black/5 cursor-pointer"
+                >
+                  <User className="w-4 h-4 text-[#18A96A]" />
+                  Lihat Profil Kreator
+                </button>
+              )}
+              {!menuTarget.isExternalFeed && (
+                <button
+                  onClick={() => {
+                    setReportTarget(menuTarget);
+                    setMenuTarget(null);
+                  }}
+                  className="w-full px-4 h-12 flex items-center gap-3 text-sm font-medium text-[#0D1612] hover:bg-black/5 cursor-pointer"
+                >
+                  <Flag className="w-4 h-4 text-[#FF9500]" />
+                  Laporkan Short
+                </button>
+              )}
+              {!menuTarget.isExternalFeed && user && (isStaff || user.uid === menuTarget.creatorUid) && (
+                <button
+                  onClick={() => {
+                    setDeleteTarget(menuTarget);
+                    setMenuTarget(null);
+                  }}
+                  className="w-full px-4 h-12 flex items-center gap-3 text-sm font-semibold text-[#D70015] hover:bg-[#FF3B30]/8 cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Hapus Short
+                </button>
               )}
             </div>
-            <form onSubmit={handlePostComment} className="p-3 border-t border-[#E2EFE7] flex items-center gap-2 bg-white">
-              <input
-                value={commentDraft}
-                onChange={(e) => setCommentDraft(e.target.value)}
-                maxLength={LIMITS.COMMENT_MAX}
-                placeholder={user ? 'Tulis komentar...' : 'Masuk untuk berkomentar'}
-                className="rpg-input flex-1 px-3.5 py-2 text-sm"
-              />
-              <button
-                type="submit"
-                className="rpg-btn-primary w-10 h-10 flex items-center justify-center cursor-pointer"
-                aria-label="Kirim komentar"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </form>
-          </RpgPanel>
+            <button
+              onClick={() => setMenuTarget(null)}
+              className="w-full h-12 rounded-[20px] bg-white/85 text-sm font-bold text-[#0D1612] cursor-pointer hover:bg-white"
+            >
+              Batal
+            </button>
+          </div>
         </div>
       )}
 
@@ -756,6 +1146,17 @@ export function ShortsView({
           targetId={reportTarget.id}
           targetLabel={reportTarget.title}
           onClose={() => setReportTarget(null)}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Hapus Short?"
+          description={`"${deleteTarget.title}" akan dihapus permanen dari DRAEVERSE.`}
+          confirmLabel="Hapus Short"
+          busy={deleting}
+          onConfirm={() => void handleDeleteShort(deleteTarget)}
+          onCancel={() => !deleting && setDeleteTarget(null)}
         />
       )}
     </div>

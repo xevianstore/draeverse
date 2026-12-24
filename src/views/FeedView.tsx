@@ -16,9 +16,11 @@ import {
 } from 'firebase/firestore';
 import {
   BadgeCheck,
+  Bookmark,
   Crown,
   Heart,
   MessageCircle,
+  Pencil,
   Pin,
   Repeat2,
   Send,
@@ -28,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -46,7 +49,7 @@ interface FeedViewProps {
   onNavigate?: (route: NavRoute, refId?: string) => void;
 }
 
-type FeedTab = 'terbaru' | 'populer' | 'mengikuti';
+type FeedTab = 'terbaru' | 'populer' | 'mengikuti' | 'tersimpan';
 
 function formatRelativeId(ts?: { toMillis?: () => number }): string {
   const ms = ts?.toMillis?.();
@@ -130,11 +133,37 @@ export function FeedView({ onNavigate }: FeedViewProps) {
 
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [repostedIds, setRepostedIds] = useState<Set<string>>(new Set());
+  const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
+
+  const [editingPost, setEditingPost] = useState<Post | null>(null);
+  const [editContent, setEditContent] = useState('');
+  const [editTopic, setEditTopic] = useState<PostTopic>('Umum');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [deletePostTarget, setDeletePostTarget] = useState<Post | null>(null);
+  const [deleteReplyTarget, setDeleteReplyTarget] = useState<PostReply | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [activePost, setActivePost] = useState<Post | null>(null);
   const [replies, setReplies] = useState<PostReply[]>([]);
   const [replyText, setReplyText] = useState('');
   const [sendingReply, setSendingReply] = useState(false);
+
+  const savedStorageKey = user ? `draeverse_saved_posts_${user.uid}` : 'draeverse_saved_posts_guest';
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(savedStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as string[];
+        setSavedIds(new Set(Array.isArray(parsed) ? parsed : []));
+      } else {
+        setSavedIds(new Set());
+      }
+    } catch {
+      setSavedIds(new Set());
+    }
+  }, [savedStorageKey]);
 
   useEffect(() => {
     setLoading(true);
@@ -203,6 +232,8 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     let list = [...posts];
     if (tab === 'mengikuti') {
       list = list.filter((p) => followedUids.has(p.authorUid) || p.authorUid === user?.uid);
+    } else if (tab === 'tersimpan') {
+      list = list.filter((p) => savedIds.has(p.id));
     }
     if (topicFilter !== 'Semua') {
       list = list.filter((p) => p.topic === topicFilter);
@@ -220,7 +251,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
       return (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0);
     });
     return list;
-  }, [posts, tab, topicFilter, tagFilter, followedUids, user?.uid]);
+  }, [posts, tab, topicFilter, tagFilter, followedUids, savedIds, user?.uid]);
 
   const trendingTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -290,6 +321,18 @@ export function FeedView({ onNavigate }: FeedViewProps) {
         await setDoc(ref, { postId: post.id, userId: user.uid, createdAt: serverTimestamp() });
         await updateDoc(doc(db, 'posts', post.id), { likesCount: increment(1) });
         setLikedIds((prev) => new Set(prev).add(post.id));
+        if (post.authorUid !== user.uid) {
+          addDoc(collection(db, 'notifications'), {
+            recipientUid: post.authorUid,
+            actorUid: user.uid,
+            type: 'like',
+            title: `${(profile?.displayName || user.displayName || 'Anggota').slice(0, 40)} menyukai postinganmu`,
+            body: post.content.slice(0, 90),
+            refId: post.id,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          }).catch(() => {});
+        }
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `postLikes/${id}`);
@@ -319,10 +362,38 @@ export function FeedView({ onNavigate }: FeedViewProps) {
         await updateDoc(doc(db, 'posts', post.id), { repostsCount: increment(1) });
         setRepostedIds((prev) => new Set(prev).add(post.id));
         showToast('Berhasil di-repost!', 'success');
+        if (post.authorUid !== user.uid) {
+          addDoc(collection(db, 'notifications'), {
+            recipientUid: post.authorUid,
+            actorUid: user.uid,
+            type: 'repost',
+            title: `${(profile?.displayName || user.displayName || 'Anggota').slice(0, 40)} me-repost postinganmu`,
+            body: post.content.slice(0, 90),
+            refId: post.id,
+            isRead: false,
+            createdAt: serverTimestamp(),
+          }).catch(() => {});
+        }
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `postReposts/${id}`);
     }
+  };
+
+  const handleToggleSave = (post: Post) => {
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      const added = !next.has(post.id);
+      if (added) next.add(post.id);
+      else next.delete(post.id);
+      try {
+        localStorage.setItem(savedStorageKey, JSON.stringify(Array.from(next)));
+      } catch {
+        // ignore storage errors
+      }
+      showToast(added ? 'Disimpan ke Tersimpan.' : 'Dihapus dari Tersimpan.', 'info');
+      return next;
+    });
   };
 
   const handleSendReply = async (e: FormEvent) => {
@@ -350,6 +421,18 @@ export function FeedView({ onNavigate }: FeedViewProps) {
         createdAt: serverTimestamp(),
       });
       await updateDoc(doc(db, 'posts', activePost.id), { repliesCount: increment(1) });
+      if (activePost.authorUid !== user.uid) {
+        addDoc(collection(db, 'notifications'), {
+          recipientUid: activePost.authorUid,
+          actorUid: user.uid,
+          type: 'comment',
+          title: `${displayName.slice(0, 40)} membalas postinganmu`,
+          body: clean.slice(0, 90),
+          refId: activePost.id,
+          isRead: false,
+          createdAt: serverTimestamp(),
+        }).catch(() => {});
+      }
       setReplyText('');
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'postReplies');
@@ -358,13 +441,59 @@ export function FeedView({ onNavigate }: FeedViewProps) {
     }
   };
 
+  const openEditPost = (post: Post) => {
+    setEditingPost(post);
+    setEditContent(post.content);
+    setEditTopic(post.topic);
+  };
+
+  const handleSaveEditPost = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingPost || !editContent.trim()) return;
+    setSavingEdit(true);
+    try {
+      const clean = editContent.trim().slice(0, LIMITS.POST_MAX);
+      await updateDoc(doc(db, 'posts', editingPost.id), {
+        content: clean,
+        topic: editTopic,
+        hashtags: extractHashtags(clean),
+      });
+      setEditingPost(null);
+      showToast('Postingan diperbarui!', 'success');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `posts/${editingPost.id}`);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleDeletePost = async (post: Post) => {
+    setDeleting(true);
     try {
       await deleteDoc(doc(db, 'posts', post.id));
       if (activePost?.id === post.id) setActivePost(null);
+      setDeletePostTarget(null);
       showToast('Postingan dihapus.', 'info');
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, `posts/${post.id}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleDeleteReply = async (reply: PostReply) => {
+    setDeleting(true);
+    try {
+      await deleteDoc(doc(db, 'postReplies', reply.id));
+      if (activePost && activePost.id === reply.postId) {
+        await updateDoc(doc(db, 'posts', activePost.id), { repliesCount: increment(-1) }).catch(() => {});
+      }
+      setDeleteReplyTarget(null);
+      showToast('Balasan dihapus.', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `postReplies/${reply.id}`);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -425,18 +554,19 @@ export function FeedView({ onNavigate }: FeedViewProps) {
           </div>
 
           <div className="px-4 pb-3.5">
-            <div className="grid grid-cols-3 ios-segmented">
+            <div className="grid grid-cols-4 ios-segmented">
               {(
                 [
                   ['terbaru', 'Terbaru'],
                   ['populer', 'Populer'],
                   ['mengikuti', 'Mengikuti'],
+                  ['tersimpan', 'Tersimpan'],
                 ] as const
               ).map(([id, label]) => (
                 <button
                   key={id}
                   onClick={() => setTab(id)}
-                  className={`py-1.5 text-[13px] font-semibold transition-all cursor-pointer ${
+                  className={`py-1.5 text-[12px] sm:text-[13px] font-semibold transition-all cursor-pointer truncate px-1 ${
                     tab === id
                       ? 'ios-segmented-active'
                       : 'text-[#636B67] hover:text-[#111815]'
@@ -550,6 +680,8 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                   ? 'Belum ada diskusi. Tulis postingan pertama atau muat contoh data awal.'
                   : tab === 'mengikuti'
                   ? 'Belum ada postingan dari akun yang kamu ikuti.'
+                  : tab === 'tersimpan'
+                  ? 'Belum ada postingan yang kamu simpan.'
                   : 'Tidak ada postingan untuk filter ini.'}
               </p>
               {posts.length === 0 && (
@@ -567,8 +699,10 @@ export function FeedView({ onNavigate }: FeedViewProps) {
             filteredPosts.map((post) => {
               const liked = likedIds.has(post.id);
               const reposted = repostedIds.has(post.id);
+              const saved = savedIds.has(post.id);
               const isSelected = activePost?.id === post.id;
-              const canDelete = user && (post.authorUid === user.uid || isStaff);
+              const canEdit = Boolean(user && post.authorUid === user.uid);
+              const canDelete = Boolean(user && (post.authorUid === user.uid || isStaff));
 
               return (
                 <article
@@ -649,6 +783,16 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                         </button>
 
                         <button
+                          onClick={() => handleToggleSave(post)}
+                          className={`p-1.5 rounded-full hover:bg-[#E7F4ED] transition-colors cursor-pointer ${
+                            saved ? 'text-[#18A96A]' : 'hover:text-[#0F3D2E]'
+                          }`}
+                          aria-label={saved ? 'Hapus dari tersimpan' : 'Simpan postingan'}
+                        >
+                          <Bookmark className={`w-4 h-4 ${saved ? 'fill-current' : ''}`} />
+                        </button>
+
+                        <button
                           onClick={() => void handleShare(post)}
                           className="p-1.5 rounded-full hover:bg-[#E7F4ED] hover:text-[#0F3D2E] transition-colors cursor-pointer"
                           aria-label="Bagikan"
@@ -656,7 +800,16 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                           <Share2 className="w-4 h-4" />
                         </button>
 
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-0.5">
+                          {canEdit && (
+                            <button
+                              onClick={() => openEditPost(post)}
+                              className="p-1.5 rounded-full hover:bg-[#E7F4ED] hover:text-[#0F3D2E] transition-colors cursor-pointer"
+                              title="Edit"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {isStaff && (
                             <button
                               onClick={() => void handleTogglePin(post)}
@@ -670,7 +823,7 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                           )}
                           {canDelete && (
                             <button
-                              onClick={() => void handleDeletePost(post)}
+                              onClick={() => setDeletePostTarget(post)}
                               className="p-1.5 rounded-full hover:bg-[#FDEEEF] hover:text-[#E5484D] transition-colors cursor-pointer"
                               title="Hapus"
                             >
@@ -731,6 +884,16 @@ export function FeedView({ onNavigate }: FeedViewProps) {
                                       <span className="text-[#6F877D]">@{reply.authorHandle}</span>
                                       <span className="text-[#B4C8BD]">·</span>
                                       <span className="text-[#6F877D]">{formatRelativeId(reply.createdAt)}</span>
+                                      {user && (reply.authorUid === user.uid || isStaff) && (
+                                        <button
+                                          type="button"
+                                          onClick={() => setDeleteReplyTarget(reply)}
+                                          className="ml-auto p-1 rounded-full text-[#8E9C95] hover:text-[#D70015] hover:bg-[#FF3B30]/10 cursor-pointer"
+                                          aria-label="Hapus balasan"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      )}
                                     </div>
                                     <p className="text-xs sm:text-sm text-[#213A30] mt-0.5 break-words">
                                       {reply.text}
@@ -798,6 +961,93 @@ export function FeedView({ onNavigate }: FeedViewProps) {
           )}
         </div>
       </aside>
+
+      {/* Edit Post Modal */}
+      {editingPost && (
+        <div
+          className="fixed inset-0 z-[90] bg-black/38 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={() => !savingEdit && setEditingPost(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="liquid-glass-sheet w-full sm:max-w-lg rounded-t-[28px] sm:rounded-[28px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4 fx-sheet-enter"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-bold text-[#0D1612]">Edit Postingan</h3>
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={() => setEditingPost(null)}
+                className="liquid-glass-circle w-8 h-8 rounded-full flex items-center justify-center text-[#58665F] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={(e) => void handleSaveEditPost(e)} className="space-y-3">
+              <textarea
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                maxLength={LIMITS.POST_MAX}
+                rows={4}
+                required
+                className="rpg-input w-full rounded-[18px] p-3.5 text-sm resize-none"
+              />
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                {POST_TOPICS.map((t) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setEditTopic(t)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer ${
+                      editTopic === t ? 'bg-[#0F3D2E] text-white' : 'bg-[#F0F7F3] text-[#4C665B]'
+                    }`}
+                  >
+                    {t}
+                  </button>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEditingPost(null)}
+                  className="rpg-btn-ghost px-4 py-2 text-xs cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit || !editContent.trim()}
+                  className="rpg-btn-primary px-5 py-2 text-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {savingEdit ? 'Menyimpan...' : 'Simpan Perubahan'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {deletePostTarget && (
+        <ConfirmDialog
+          title="Hapus Postingan?"
+          description="Postingan ini akan dihapus permanen dari Diskusi."
+          confirmLabel="Hapus Postingan"
+          busy={deleting}
+          onConfirm={() => void handleDeletePost(deletePostTarget)}
+          onCancel={() => !deleting && setDeletePostTarget(null)}
+        />
+      )}
+
+      {deleteReplyTarget && (
+        <ConfirmDialog
+          title="Hapus Balasan?"
+          description="Balasan ini akan dihapus permanen."
+          confirmLabel="Hapus Balasan"
+          busy={deleting}
+          onConfirm={() => void handleDeleteReply(deleteReplyTarget)}
+          onCancel={() => !deleting && setDeleteReplyTarget(null)}
+        />
+      )}
     </div>
   );
 }

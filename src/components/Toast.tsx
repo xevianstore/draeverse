@@ -29,7 +29,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div className="fixed top-[62px] md:top-[68px] left-1/2 -translate-x-1/2 z-[80] flex flex-col items-center gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none">
+      <div className="fixed top-[62px] md:top-[68px] left-1/2 -translate-x-1/2 z-[110] flex flex-col items-center gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none">
         {items.map((item) => (
           <div
             key={item.id}

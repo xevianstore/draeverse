@@ -119,7 +119,7 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
         joinedAt: serverTimestamp(),
       });
 
-      showToast('Broadcast created. Opening Live Studio...', 'success');
+      showToast('Siaran live dibuat. Membuka Studio Live...', 'success');
       onCreated(streamRef.id);
       onClose();
     } catch (err) {
@@ -135,8 +135,8 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
   };
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <RpgPanel variant="gold" className="w-full max-w-xl shadow-2xl my-auto overflow-hidden">
+    <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+      <RpgPanel variant="gold" className="w-full sm:max-w-xl max-h-[94dvh] rounded-t-[28px] sm:rounded-[28px] flex flex-col shadow-2xl sm:my-auto overflow-hidden">
         <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
           <div>
             <h2 className="text-lg sm:text-xl font-bold text-[#0E241C]">Mulai Siaran Live</h2>
@@ -153,7 +153,7 @@ export function StartLiveModal({ onClose, onCreated }: StartLiveModalProps) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto space-y-4">
           <div>
             <label className="block text-xs font-semibold text-[#0F3D2E] mb-1">
               Judul Live

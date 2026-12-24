@@ -12,8 +12,9 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { AlertTriangle, Bell, BellRing, Calendar, Radio, Shield, Users } from 'lucide-react';
+import { AlertTriangle, Bell, BellRing, Calendar, Radio, Shield, Trash2, Users } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CountdownText } from '../components/CountdownText';
 import { LiveRoomStage } from '../components/LiveRoomStage';
 import { RpgArtCard, RpgDivider, RpgPanel } from '../components/RpgUi';
@@ -39,7 +40,7 @@ interface LiveViewProps {
 }
 
 export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
-  const { user, isAdmin, signIn, followedUids } = useAuth();
+  const { user, isAdmin, isStaff, signIn, followedUids } = useAuth();
   const { showToast } = useToast();
   const [streams, setStreams] = useState<LiveStream[]>([]);
   const [scheduled, setScheduled] = useState<ScheduledLive[]>([]);
@@ -48,6 +49,9 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
   const [activeStreamId, setActiveStreamId] = useState<string | null>(initialStreamId || null);
   const [startOpen, setStartOpen] = useState(false);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<ScheduledLive | null>(null);
+  const [clearAllOpen, setClearAllOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [lkStatus, setLkStatus] = useState<LiveKitStatus>({
     configured: false,
     url: null,
@@ -153,10 +157,41 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
         setScheduled((prev) =>
           prev.map((e) => (e.id === event.id ? { ...e, reminderCount: e.reminderCount + 1 } : e))
         );
-        showToast(`Reminder set for ${event.title}.`, 'success');
+        showToast(`Pengingat aktif untuk ${event.title}.`, 'success');
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.WRITE, `scheduledReminders/${id}`);
+    }
+  };
+
+  const handleDeleteSchedule = async (event: ScheduledLive) => {
+    if (!user || (!isStaff && user.uid !== event.hostUid)) return;
+    setDeleting(true);
+    try {
+      await deleteDoc(doc(db, 'scheduledLives', event.id));
+      setScheduled((prev) => prev.filter((e) => e.id !== event.id));
+      setDeleteTarget(null);
+      showToast('Jadwal live dihapus.', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `scheduledLives/${event.id}`);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const handleClearAllSchedules = async () => {
+    if (!user || !isStaff) return;
+    setDeleting(true);
+    try {
+      const snap = await getDocs(query(collection(db, 'scheduledLives'), limit(50)));
+      await Promise.all(snap.docs.map((d) => deleteDoc(doc(db, 'scheduledLives', d.id))));
+      setScheduled([]);
+      setClearAllOpen(false);
+      showToast('Semua jadwal live berhasil dibersihkan.', 'success');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, 'scheduledLives');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -303,14 +338,25 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 className="text-xl sm:text-2xl font-bold text-[#0E241C]">Jadwal Siaran Live</h2>
-            <p className="text-sm text-[#5F776D] mt-0.5">Siaran mendatang lengkap dengan hitung mundur langsung.</p>
+            <p className="text-sm text-[#5F776D] mt-0.5">Hanya jadwal asli yang ditambahkan oleh kreator atau staf.</p>
           </div>
-          <button
-            onClick={() => onNavigate('media')}
-            className="text-xs font-semibold text-[#1AA266] hover:text-[#0F3D2E] cursor-pointer"
-          >
-            Tonton replay sebelumnya
-          </button>
+          <div className="flex items-center gap-3">
+            {isStaff && scheduled.length > 0 && (
+              <button
+                onClick={() => setClearAllOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FF3B30]/10 hover:bg-[#FF3B30]/18 text-[#D70015] text-xs font-semibold cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Hapus Semua Jadwal
+              </button>
+            )}
+            <button
+              onClick={() => onNavigate('media')}
+              className="text-xs font-semibold text-[#1AA266] hover:text-[#0F3D2E] cursor-pointer"
+            >
+              Tonton replay sebelumnya
+            </button>
+          </div>
         </div>
 
         {scheduled.length === 0 ? (
@@ -342,19 +388,30 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
                       </p>
                       {event.description && <p className="text-sm text-[#5F776D] mt-2 line-clamp-2">{event.description}</p>}
                     </div>
-                    <div className="flex items-center justify-between pt-3 border-t border-[#E2EFE7]">
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-[#E2EFE7]">
                       <span className="text-xs text-[#5F776D] font-mono tabular-nums">
                         {formatCount(event.reminderCount)} pengingat
                       </span>
-                      <button
-                        onClick={() => void handleToggleReminder(event)}
-                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs cursor-pointer ${
-                          reminded ? 'rpg-btn-gold' : 'rpg-btn-primary'
-                        }`}
-                      >
-                        {reminded ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-                        {reminded ? 'Diingatkan' : 'Ingatkan'}
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {user && (isStaff || user.uid === event.hostUid) && (
+                          <button
+                            onClick={() => setDeleteTarget(event)}
+                            className="p-1.5 rounded-full text-[#8E9C95] hover:text-[#D70015] hover:bg-[#FF3B30]/10 cursor-pointer"
+                            aria-label="Hapus jadwal live"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <button
+                          onClick={() => void handleToggleReminder(event)}
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs cursor-pointer ${
+                            reminded ? 'rpg-btn-gold' : 'rpg-btn-primary'
+                          }`}
+                        >
+                          {reminded ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+                          {reminded ? 'Diingatkan' : 'Ingatkan'}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </RpgPanel>
@@ -378,6 +435,28 @@ export function LiveView({ initialStreamId, onNavigate }: LiveViewProps) {
         <ScheduleLiveModal
           onClose={() => setScheduleOpen(false)}
           onScheduled={() => void loadAll()}
+        />
+      )}
+
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Hapus Jadwal Live?"
+          description={`Jadwal "${deleteTarget.title}" akan dihapus permanen.`}
+          confirmLabel="Hapus Jadwal"
+          busy={deleting}
+          onConfirm={() => void handleDeleteSchedule(deleteTarget)}
+          onCancel={() => !deleting && setDeleteTarget(null)}
+        />
+      )}
+
+      {clearAllOpen && (
+        <ConfirmDialog
+          title="Hapus Semua Jadwal Live?"
+          description="Semua jadwal live lama di DRAEVERSE akan dihapus permanen agar hanya jadwal resmi yang tampil."
+          confirmLabel="Hapus Semua"
+          busy={deleting}
+          onConfirm={() => void handleClearAllSchedules()}
+          onCancel={() => !deleting && setClearAllOpen(false)}
         />
       )}
     </div>

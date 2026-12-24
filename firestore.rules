@@ -114,6 +114,24 @@ service cloud.firestore {
         && d.createdAt is timestamp;
     }
 
+    function isValidFriendship(d) {
+      return d.keys().hasAll(['participantUids', 'requesterUid', 'recipientUid', 'requesterName', 'recipientName', 'status', 'createdAt', 'updatedAt'])
+        && d.keys().hasOnly(['participantUids', 'requesterUid', 'recipientUid', 'requesterName', 'requesterAvatar', 'recipientName', 'recipientAvatar', 'status', 'createdAt', 'updatedAt'])
+        && d.participantUids is list && d.participantUids.size() == 2
+        && d.requesterUid is string && isValidId(d.requesterUid)
+        && d.recipientUid is string && isValidId(d.recipientUid)
+        && d.requesterUid != d.recipientUid
+        && d.requesterUid in d.participantUids
+        && d.recipientUid in d.participantUids
+        && d.requesterName is string && d.requesterName.size() >= 1 && d.requesterName.size() <= 80
+        && isOptionalString(d, 'requesterAvatar', 600)
+        && d.recipientName is string && d.recipientName.size() >= 1 && d.recipientName.size() <= 80
+        && isOptionalString(d, 'recipientAvatar', 600)
+        && d.status in ['pending', 'accepted']
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp;
+    }
+
     function isValidShortVideo(d) {
       return d.keys().hasAll(['creatorUid', 'creatorName', 'creatorHandle', 'title', 'category', 'durationSec', 'visibility', 'isTrending', 'isFeatured', 'likesCount', 'commentsCount', 'bookmarksCount', 'viewsCount', 'createdAt'])
         && d.keys().hasOnly(['creatorUid', 'creatorName', 'creatorHandle', 'creatorAvatar', 'communityId', 'title', 'caption', 'category', 'hashtags', 'musicTitle', 'videoUrl', 'thumbnailUrl', 'storagePath', 'durationSec', 'visibility', 'isTrending', 'isFeatured', 'likesCount', 'commentsCount', 'bookmarksCount', 'viewsCount', 'createdAt'])
@@ -301,6 +319,21 @@ service cloud.firestore {
         && d.createdAt is timestamp;
     }
 
+    function isValidYouTubeChannel(d) {
+      return d.keys().hasAll(['channelId', 'channelTitle', 'channelUrl', 'addedByUid', 'addedByName', 'isPublic', 'createdAt'])
+        && d.keys().hasOnly(['channelId', 'channelTitle', 'handle', 'channelUrl', 'avatarUrl', 'playlistId', 'addedByUid', 'addedByName', 'isPublic', 'createdAt'])
+        && d.channelId is string && d.channelId.size() >= 2 && d.channelId.size() <= 128
+        && d.channelTitle is string && d.channelTitle.size() >= 1 && d.channelTitle.size() <= 120
+        && isOptionalString(d, 'handle', 80)
+        && d.channelUrl is string && d.channelUrl.size() >= 8 && d.channelUrl.size() <= 500
+        && isOptionalString(d, 'avatarUrl', 600)
+        && isOptionalString(d, 'playlistId', 128)
+        && d.addedByUid is string && isValidId(d.addedByUid)
+        && d.addedByName is string && d.addedByName.size() >= 1 && d.addedByName.size() <= 80
+        && d.isPublic is bool
+        && d.createdAt is timestamp;
+    }
+
     function isValidNotice(d) {
       return d.keys().hasAll(['title', 'body', 'category', 'authorUid', 'isPinned', 'isPublic', 'createdAt'])
         && d.keys().hasOnly(['title', 'body', 'category', 'authorUid', 'isPinned', 'isPublic', 'createdAt'])
@@ -318,7 +351,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['recipientUid', 'actorUid', 'type', 'title', 'body', 'refId', 'isRead', 'createdAt'])
         && d.recipientUid is string && isValidId(d.recipientUid)
         && d.actorUid == request.auth.uid
-        && d.type in ['live_start', 'followed_live', 'guest_invite', 'scheduled_reminder']
+        && d.type in ['live_start', 'followed_live', 'guest_invite', 'scheduled_reminder', 'friend_request', 'friend_accepted', 'follow', 'like', 'comment', 'repost']
         && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
         && isOptionalString(d, 'body', 300)
         && isOptionalString(d, 'refId', 128)
@@ -504,6 +537,27 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow delete: if isValidId(followId) && isVerified() && (existing().followerUid == request.auth.uid || isAdmin());
       allow update: if false;
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isValidId(friendshipId) && isSignedIn() && (resource == null || request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() && (existing().participantUids is list && request.auth.uid in existing().participantUids);
+      allow create: if isValidId(friendshipId) && isVerified() && isValidFriendship(incoming())
+        && incoming().requesterUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(friendshipId) && isVerified() && isValidFriendship(incoming())
+        && incoming().participantUids == existing().participantUids
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status == 'pending'
+        && existing().recipientUid == request.auth.uid
+        && incoming().status == 'accepted'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(friendshipId) && isVerified() && (request.auth.uid in existing().participantUids || isAdmin());
     }
 
     match /shortVideos/{videoId} {
@@ -697,8 +751,8 @@ service cloud.firestore {
     }
 
     match /mediaItems/{mediaId} {
-      allow get: if isValidId(mediaId) && (existing().isPublic == true || isStaff());
-      allow list: if existing().isPublic == true || isStaff();
+      allow get: if isValidId(mediaId) && (existing().isPublic == true || (isSignedIn() && existing().artistUid == request.auth.uid) || isStaff());
+      allow list: if existing().isPublic == true || (isSignedIn() && existing().artistUid == request.auth.uid) || isStaff();
       allow create: if isValidId(mediaId) && isVerified() && isValidMediaItem(incoming())
         && incoming().createdAt == request.time
         && (incoming().artistUid == request.auth.uid || isStaff());
@@ -707,6 +761,19 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && (existing().artistUid == request.auth.uid || isStaff());
       allow delete: if isValidId(mediaId) && isVerified() && (existing().artistUid == request.auth.uid || isStaff());
+    }
+
+    match /youtubeChannels/{channelId} {
+      allow get: if isValidId(channelId) && (isStaff() || (resource != null && existing().isPublic == true));
+      allow list: if existing().isPublic == true || isStaff();
+      allow create: if isValidId(channelId) && isVerified() && isValidYouTubeChannel(incoming())
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(channelId) && isVerified() && isValidYouTubeChannel(incoming())
+        && incoming().addedByUid == existing().addedByUid
+        && incoming().createdAt == existing().createdAt
+        && (existing().addedByUid == request.auth.uid || isStaff());
+      allow delete: if isValidId(channelId) && isVerified() && (existing().addedByUid == request.auth.uid || isStaff());
     }
 
     match /notices/{noticeId} {

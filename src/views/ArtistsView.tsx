@@ -568,12 +568,12 @@ export function ArtistsView({ onNavigate }: { onNavigate: (route: NavRoute, refI
       {/* Manual Add / Edit Artist or Group Modal */}
       {modalOpen && (
         <div
-          className="fixed inset-0 z-[75] bg-black/32 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-[90] bg-black/32 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => !saving && setModalOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="liquid-glass-sheet w-full max-w-xl rounded-[30px] p-6 space-y-4 max-h-[90vh] overflow-y-auto fx-enter"
+            className="liquid-glass-sheet w-full sm:max-w-xl rounded-t-[30px] sm:rounded-[30px] p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] space-y-4 max-h-[92dvh] overflow-y-auto fx-enter"
           >
             <div className="flex items-center justify-between">
               <div>

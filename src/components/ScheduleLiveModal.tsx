@@ -77,7 +77,7 @@ export function ScheduleLiveModal({
         isPublic: true,
         createdAt: serverTimestamp(),
       });
-      showToast('Live event scheduled.', 'success');
+      showToast('Jadwal live berhasil disimpan.', 'success');
       onScheduled();
       onClose();
     } catch (err) {
@@ -88,8 +88,8 @@ export function ScheduleLiveModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
-      <RpgPanel variant="gold" className="w-full max-w-lg shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto">
+      <RpgPanel variant="gold" className="w-full sm:max-w-lg max-h-[94dvh] rounded-t-[28px] sm:rounded-[28px] flex flex-col shadow-2xl overflow-hidden">
         <div className="px-6 py-4 border-b border-[#E2EFE7] flex items-center justify-between">
           <div>
             <h2 className="text-lg font-bold text-[#0E241C]">Jadwalkan Siaran Live</h2>
@@ -103,7 +103,7 @@ export function ScheduleLiveModal({
             <X className="w-5 h-5" />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] overflow-y-auto space-y-4">
           <input
             required
             value={title}

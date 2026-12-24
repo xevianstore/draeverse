@@ -19,22 +19,29 @@ import {
   Calendar,
   ChevronRight,
   Crown,
+  Film,
   Flame,
   Hash,
   Heart,
   MessageCircle,
   MessagesSquare,
+  Music2,
   Play,
   Radio,
   Search,
   Sparkles,
+  Trash2,
+  UserPlus,
   Users,
 } from 'lucide-react';
 import { SafeImage } from '../components/BrandCrest';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { CountdownText } from '../components/CountdownText';
 import { RpgArtCard } from '../components/RpgUi';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../context/AuthContext';
+import { useUploads } from '../context/UploadContext';
+import { useYouTube } from '../context/YouTubeContext';
 import { DRAEVERSE_LOGO } from '../lib/assets';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { loadStarterRealmData } from '../lib/seedData';
@@ -50,6 +57,7 @@ import {
   ScheduledLive,
   ShortVideo,
 } from '../lib/types';
+import { extractTikTokVideoId } from '../lib/tiktok';
 
 interface HomeViewProps {
   onNavigate: (route: NavRoute, refId?: string) => void;
@@ -86,7 +94,9 @@ const HERO_SLIDES: {
 ];
 
 export function HomeView({ onNavigate }: HomeViewProps) {
-  const { user, profile, signIn, followedUids, toggleFollow } = useAuth();
+  const { user, profile, isStaff, signIn, followedUids, toggleFollow } = useAuth();
+  const { lastCompletedShortAt } = useUploads();
+  const { tiktokShorts } = useYouTube();
   const { showToast } = useToast();
 
   const [slideIdx, setSlideIdx] = useState(0);
@@ -97,6 +107,8 @@ export function HomeView({ onNavigate }: HomeViewProps) {
   const [shorts, setShorts] = useState<ShortVideo[]>([]);
   const [artists, setArtists] = useState<Artist[]>([]);
   const [remindedIds, setRemindedIds] = useState<Set<string>>(new Set());
+  const [deleteSchedTarget, setDeleteSchedTarget] = useState<ScheduledLive | null>(null);
+  const [deletingSched, setDeletingSched] = useState(false);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
 
@@ -185,7 +197,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
 
   useEffect(() => {
     void loadData();
-  }, [user?.uid]);
+  }, [user?.uid, lastCompletedShortAt]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -266,6 +278,21 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     }
   };
 
+  const handleDeleteScheduled = async (event: ScheduledLive) => {
+    if (!user || (!isStaff && user.uid !== event.hostUid)) return;
+    setDeletingSched(true);
+    try {
+      await deleteDoc(doc(db, 'scheduledLives', event.id));
+      setScheduled((prev) => prev.filter((e) => e.id !== event.id));
+      setDeleteSchedTarget(null);
+      showToast('Jadwal live dihapus.', 'info');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.DELETE, `scheduledLives/${event.id}`);
+    } finally {
+      setDeletingSched(false);
+    }
+  };
+
   const activeSlide = HERO_SLIDES[slideIdx];
   const needsSeed = !loading && (rooms.length === 0 || posts.length === 0);
   const firstName = (profile?.displayName || user?.displayName || '').split(' ')[0];
@@ -279,9 +306,11 @@ export function HomeView({ onNavigate }: HomeViewProps) {
     { id: 'feed', label: 'Diskusi', icon: MessagesSquare, grad: 'from-[#1D6B50] to-[#0B3024]' },
     { id: 'chat', label: 'Chat', icon: MessageCircle, grad: 'from-[#2ED18A] to-[#13985F]' },
     { id: 'media', label: 'Video', icon: Play, grad: 'from-[#FF5A5F] to-[#D70015]' },
+    { id: 'shorts', label: 'Shorts', icon: Film, grad: 'from-[#FF7A45] to-[#E64A19]' },
+    { id: 'music', label: 'Musik', icon: Music2, grad: 'from-[#1DB954] to-[#0E7A38]' },
     { id: 'live', label: 'Live', icon: Radio, grad: 'from-[#FF5E57] to-[#E62920]' },
     { id: 'artists', label: 'Artis', icon: Crown, grad: 'from-[#2A8565] to-[#104634]' },
-    { id: 'communities', label: 'Grup', icon: Users, grad: 'from-[#4CD964] to-[#23A645]' },
+    { id: 'friends', label: 'Teman', icon: UserPlus, grad: 'from-[#4CD964] to-[#23A645]' },
   ];
 
   return (
@@ -501,56 +530,93 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                 className="shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none aspect-[3/4] rounded-[22px] fx-shimmer"
               />
             ))
-          ) : shorts.length > 0 ? (
-            shorts.slice(0, 4).map((video) => (
+          ) : (() => {
+            const seenTikTok = new Set<string>();
+            const homeShorts = shorts.map((v) => {
+              const tkId = extractTikTokVideoId(v.videoUrl);
+              if (tkId) seenTikTok.add(tkId);
+              return {
+                id: v.id,
+                title: v.title,
+                handle: `@${v.creatorHandle}`,
+                avatar: v.creatorAvatar || '',
+                creatorName: v.creatorName,
+                thumb: v.thumbnailUrl || '',
+                durationSec: v.durationSec || 0,
+                count: v.viewsCount || v.likesCount,
+                isExternal: Boolean(tkId),
+              };
+            });
+            for (const s of tiktokShorts) {
+              if (seenTikTok.has(s.videoId)) continue;
+              homeShorts.push({
+                id: `tk_${s.videoId}`,
+                title: s.title,
+                handle: `@${s.authorHandle}`,
+                avatar: '',
+                creatorName: `@${s.authorHandle}`,
+                thumb: s.coverUrl || '',
+                durationSec: 0,
+                count: s.playCount || 0,
+                isExternal: true,
+              });
+            }
+            if (homeShorts.length === 0) return null;
+            return homeShorts.slice(0, 4).map((video) => (
               <button
                 key={video.id}
                 onClick={() => onNavigate('shorts', video.id)}
                 className="text-left shrink-0 w-[62vw] max-w-[230px] md:w-auto md:max-w-none space-y-2 card-interactive cursor-pointer group"
               >
                 <div className="relative aspect-[3/4] rounded-[22px] overflow-hidden bg-[#10261E] shadow-[0_10px_24px_rgba(0,0,0,0.1)]">
-                  {video.thumbnailUrl ? (
+                  {video.thumb ? (
                     <img
-                      src={video.thumbnailUrl}
+                      src={video.thumb}
                       alt={video.title}
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-300"
                     />
                   ) : (
-                    <RpgArtCard kind="short" title={video.title} subtitle={video.category} className="w-full h-full" />
+                    <RpgArtCard kind="short" title={video.title} subtitle="Shorts" className="w-full h-full" />
                   )}
                   <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15" />
-                  <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
-                    <SafeImage
-                      src={video.creatorAvatar}
-                      alt={video.creatorName}
-                      fallbackTitle={video.creatorName}
-                      className="w-6 h-6 rounded-full object-cover ring-1 ring-white/75"
-                    />
-                  </div>
-                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-mono tabular-nums text-white font-semibold">
-                    {formatDuration(video.durationSec || 0)}
-                  </span>
+                  {!video.isExternal && (
+                    <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                      <SafeImage
+                        src={video.avatar}
+                        alt={video.creatorName}
+                        fallbackTitle={video.creatorName}
+                        className="w-6 h-6 rounded-full object-cover ring-1 ring-white/75"
+                      />
+                    </div>
+                  )}
+                  {video.durationSec > 0 && (
+                    <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-black/50 backdrop-blur-md text-[10px] font-mono tabular-nums text-white font-semibold">
+                      {formatDuration(video.durationSec)}
+                    </span>
+                  )}
                   <div className="absolute inset-x-2.5 bottom-2.5 text-white space-y-0.5">
                     <p className="text-[13px] font-bold truncate drop-shadow">{video.title}</p>
                     <div className="flex items-center justify-between text-[11px] text-white/85 tabular-nums">
-                      <span className="truncate">@{video.creatorHandle}</span>
-                      <span className="inline-flex items-center gap-1 font-semibold shrink-0 ml-2">
-                        <Play className="w-3 h-3 fill-current" />
-                        {formatCount(video.likesCount)}
-                      </span>
+                      <span className="truncate">{video.handle}</span>
+                      {video.count > 0 && (
+                        <span className="inline-flex items-center gap-1 font-semibold shrink-0 ml-2">
+                          <Play className="w-3 h-3 fill-current" />
+                          {formatCount(video.count)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
               </button>
-            ))
-          ) : (
+            ));
+          })() || (
             (
               [
                 ['short', 'Upload Short', 'Video Vertikal', 'shorts'],
+                ['music', 'Pemutar Musik', 'Lagu & Playlist', 'music'],
                 ['live', 'Live Studio', 'Multi-Guest', 'live'],
-                ['gold', 'Video Hub', 'YouTube & MP4', 'media'],
-                ['botanical', 'Ruang Chat', 'Grup & DM', 'chat'],
+                ['gold', 'Video Hub', 'Video & Replay', 'media'],
               ] as const
             ).map(([kind, title, sub, target]) => (
               <button
@@ -568,7 +634,7 @@ export function HomeView({ onNavigate }: HomeViewProps) {
       </section>
 
       {/* Glossy iOS 26 Squircle App Shortcuts */}
-      <section className="grid grid-cols-3 sm:grid-cols-6 gap-3 sm:gap-4 max-w-2xl">
+      <section className="grid grid-cols-4 sm:grid-cols-8 gap-3 sm:gap-4 max-w-4xl">
         {shortcuts.map((tile) => {
           const Icon = tile.icon;
           return (
@@ -743,15 +809,26 @@ export function HomeView({ onNavigate }: HomeViewProps) {
                           <p className="text-[14px] font-semibold text-[#111815] truncate mt-0.5">{event.title}</p>
                           <p className="text-[12px] text-[#8E8E93] truncate">{event.hostName}</p>
                         </div>
-                        <button
-                          onClick={() => void handleToggleReminder(event)}
-                          className={`px-3.5 h-8 text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
-                            isReminded ? 'rpg-btn-primary' : 'rpg-btn-ghost'
-                          }`}
-                        >
-                          {isReminded ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-                          {isReminded ? 'Aktif' : 'Ingatkan'}
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {user && (isStaff || user.uid === event.hostUid) && (
+                            <button
+                              onClick={() => setDeleteSchedTarget(event)}
+                              className="p-1.5 rounded-full text-[#8E9C95] hover:text-[#D70015] hover:bg-[#FF3B30]/10 cursor-pointer"
+                              aria-label="Hapus jadwal live"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                          <button
+                            onClick={() => void handleToggleReminder(event)}
+                            className={`px-3.5 h-8 text-[12px] font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${
+                              isReminded ? 'rpg-btn-primary' : 'rpg-btn-ghost'
+                            }`}
+                          >
+                            {isReminded ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
+                            {isReminded ? 'Aktif' : 'Ingatkan'}
+                          </button>
+                        </div>
                       </div>
                     );
                   })}
@@ -869,6 +946,17 @@ export function HomeView({ onNavigate }: HomeViewProps) {
           </section>
         </aside>
       </div>
+
+      {deleteSchedTarget && (
+        <ConfirmDialog
+          title="Hapus Jadwal Live?"
+          description={`Jadwal "${deleteSchedTarget.title}" akan dihapus permanen.`}
+          confirmLabel="Hapus Jadwal"
+          busy={deletingSched}
+          onConfirm={() => void handleDeleteScheduled(deleteSchedTarget)}
+          onCancel={() => !deletingSched && setDeleteSchedTarget(null)}
+        />
+      )}
     </div>
   );
 }

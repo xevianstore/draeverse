@@ -347,7 +347,7 @@
       "properties": {
         "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "type": { "type": "string", "enum": ["live_start", "followed_live", "guest_invite", "scheduled_reminder"] },
+        "type": { "type": "string", "enum": ["live_start", "followed_live", "guest_invite", "scheduled_reminder", "friend_request", "friend_accepted", "follow", "like", "comment", "repost"] },
         "title": { "type": "string", "minLength": 1, "maxLength": 120 },
         "body": { "type": "string", "maxLength": 300 },
         "refId": { "type": "string", "maxLength": 128 },
@@ -462,6 +462,42 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["roomId", "authorUid", "authorName", "authorRole", "text", "createdAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Mutual friendship or pending friend request between two users.",
+      "type": "object",
+      "properties": {
+        "participantUids": { "type": "array" },
+        "requesterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "requesterAvatar": { "type": "string", "maxLength": 600 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "recipientAvatar": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["pending", "accepted"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["participantUids", "requesterUid", "recipientUid", "requesterName", "recipientName", "status", "createdAt", "updatedAt"]
+    },
+    "YouTubeChannel": {
+      "title": "YouTubeChannel",
+      "description": "Connected public YouTube channel or playlist synced into Videos and Shorts.",
+      "type": "object",
+      "properties": {
+        "channelId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "channelTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "handle": { "type": "string", "maxLength": 80 },
+        "channelUrl": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "avatarUrl": { "type": "string", "maxLength": 600 },
+        "playlistId": { "type": "string", "maxLength": 128 },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "addedByName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "isPublic": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["channelId", "channelTitle", "channelUrl", "addedByUid", "addedByName", "isPublic", "createdAt"]
     }
   },
   "firestore": {
@@ -470,6 +506,7 @@
     "/communities/{communityId}": { "schema": { "$ref": "#/entities/Community" }, "description": "Fantasy entertainment communities." },
     "/artists/{artistId}": { "schema": { "$ref": "#/entities/Artist" }, "description": "Artist and group showcase profiles." },
     "/follows/{followId}": { "schema": { "$ref": "#/entities/Follow" }, "description": "Follow relationships." },
+    "/friendships/{friendshipId}": { "schema": { "$ref": "#/entities/Friendship" }, "description": "Friend requests and mutual friendships." },
     "/shortVideos/{videoId}": { "schema": { "$ref": "#/entities/ShortVideo" }, "description": "DRAEVERSE Shorts videos." },
     "/videoLikes/{likeId}": { "schema": { "$ref": "#/entities/VideoLike" }, "description": "Short video likes." },
     "/videoComments/{commentId}": { "schema": { "$ref": "#/entities/VideoComment" }, "description": "Short video comments." },
@@ -492,6 +529,7 @@
     "/postReposts/{repostId}": { "schema": { "$ref": "#/entities/PostReaction" }, "description": "Post repost edges." },
     "/postReplies/{replyId}": { "schema": { "$ref": "#/entities/PostReply" }, "description": "Post reply threads." },
     "/chatRooms/{roomId}": { "schema": { "$ref": "#/entities/ChatRoom" }, "description": "Public chat rooms and DM rooms." },
-    "/chatRooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages inside chat rooms." }
+    "/chatRooms/{roomId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Messages inside chat rooms." },
+    "/youtubeChannels/{channelId}": { "schema": { "$ref": "#/entities/YouTubeChannel" }, "description": "Connected YouTube channels synced into Videos and Shorts." }
   }
 }

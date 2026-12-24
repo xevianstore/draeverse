@@ -1,4 +1,14 @@
 import { auth } from './firebase';
+import {
+  extractYouTubeId,
+  getYouTubeThumb,
+  isYouTubeShortUrl,
+  YouTubeChannelFeedResponse,
+  YouTubeOEmbedResponse,
+  YouTubeSearchResponse,
+} from './youtube';
+import { TikTokFeedResponse, TikTokResolveResponse } from './tiktok';
+import { MusicSearchResponse } from './music';
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/+$/, '');
 
@@ -160,4 +170,128 @@ export async function testAdminLiveKitConnection(): Promise<{ ok: boolean; messa
   const data = await readJsonSafe<{ ok: boolean; message: string; roomCount?: number }>(res);
   if (!res.ok) throw new Error(data.message || 'Tes koneksi LiveKit gagal.');
   return data;
+}
+
+export async function fetchYouTubeOEmbed(rawUrl: string): Promise<YouTubeOEmbedResponse> {
+  const videoId = extractYouTubeId(rawUrl);
+  if (!videoId) throw new Error('Link video YouTube tidak valid.');
+  const isShort = isYouTubeShortUrl(rawUrl);
+
+  // Try backend proxy first
+  try {
+    const res = await fetch(
+      apiUrl(`/api/youtube/oembed?url=${encodeURIComponent(rawUrl.trim())}`)
+    );
+    if (res.ok) {
+      return (await res.json()) as YouTubeOEmbedResponse;
+    }
+  } catch {
+    // Fallback below
+  }
+
+  // Direct CORS-friendly YouTube oEmbed fallback
+  const direct = await fetch(
+    `https://www.youtube.com/oembed?url=${encodeURIComponent(
+      `https://www.youtube.com/watch?v=${videoId}`
+    )}&format=json`
+  );
+  if (!direct.ok) {
+    throw new Error('Tidak dapat mengambil info video YouTube.');
+  }
+  const data = (await direct.json()) as {
+    title?: string;
+    author_name?: string;
+    author_url?: string;
+    thumbnail_url?: string;
+  };
+  return {
+    videoId,
+    title: (data.title || '').slice(0, 120),
+    authorName: (data.author_name || '').slice(0, 80),
+    authorUrl: data.author_url || '',
+    thumbnailUrl: data.thumbnail_url || getYouTubeThumb(videoId),
+    isShort,
+  };
+}
+
+export async function fetchYouTubeChannelFeed(input: string): Promise<YouTubeChannelFeedResponse> {
+  const res = await fetch(
+    apiUrl(`/api/youtube/channel?input=${encodeURIComponent(input.trim())}`)
+  );
+  const data = await readJsonSafe<YouTubeChannelFeedResponse>(res);
+  if (!res.ok) {
+    throw new Error(data.message || 'Gagal memuat video dari channel YouTube tersebut.');
+  }
+  return data;
+}
+
+export async function searchYouTube(
+  query: string,
+  type: 'video' | 'short',
+  limit = 18
+): Promise<YouTubeSearchResponse> {
+  const params = new URLSearchParams({
+    q: query.trim().slice(0, 100),
+    type,
+    limit: String(limit),
+  });
+  const res = await fetch(apiUrl(`/api/youtube/search?${params.toString()}`));
+  const data = await readJsonSafe<YouTubeSearchResponse>(res);
+  if (!res.ok) {
+    throw new Error(data.message || 'Gagal memuat video dari YouTube.');
+  }
+  return {
+    query: data.query || query,
+    type: data.type || type,
+    items: Array.isArray(data.items) ? data.items : [],
+  };
+}
+
+export async function fetchShortsFeed(
+  tag = 'indonesia',
+  limit = 18
+): Promise<TikTokFeedResponse> {
+  const params = new URLSearchParams({
+    tag: tag.trim().slice(0, 40) || 'indonesia',
+    limit: String(limit),
+  });
+  const res = await fetch(apiUrl(`/api/shorts/feed?${params.toString()}`));
+  const data = await readJsonSafe<TikTokFeedResponse>(res);
+  if (!res.ok) {
+    throw new Error(data.message || 'Gagal memuat video pendek.');
+  }
+  return {
+    tag: data.tag || tag,
+    items: Array.isArray(data.items) ? data.items : [],
+  };
+}
+
+export async function resolveShortUrl(rawUrl: string): Promise<TikTokResolveResponse> {
+  const res = await fetch(
+    apiUrl(`/api/shorts/resolve?url=${encodeURIComponent(rawUrl.trim())}`)
+  );
+  const data = await readJsonSafe<TikTokResolveResponse>(res);
+  if (!res.ok) {
+    throw new Error(data.message || 'Tidak dapat membaca info video pendek.');
+  }
+  return data;
+}
+
+export async function searchMusic(
+  query: string,
+  limit = 20
+): Promise<MusicSearchResponse> {
+  const params = new URLSearchParams({
+    q: query.trim().slice(0, 100),
+    limit: String(limit),
+  });
+  const res = await fetch(apiUrl(`/api/music/search?${params.toString()}`));
+  const data = await readJsonSafe<MusicSearchResponse>(res);
+  if (!res.ok) {
+    throw new Error(data.message || 'Gagal memuat katalog musik.');
+  }
+  return {
+    query: data.query || query,
+    items: Array.isArray(data.items) ? data.items : [],
+  };
 }

@@ -45,7 +45,7 @@ export function ReportModal({ targetType, targetId, targetLabel, onClose }: Repo
         status: 'open',
         createdAt: serverTimestamp(),
       });
-      showToast('Report submitted for moderation review.', 'success');
+      showToast('Laporan terkirim untuk ditinjau moderator.', 'success');
       onClose();
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, 'reports');
@@ -55,7 +55,7 @@ export function ReportModal({ targetType, targetId, targetLabel, onClose }: Repo
   };
 
   return (
-    <div className="fixed inset-0 z-[70] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
       <RpgPanel variant="gold" className="w-full max-w-md p-6">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex items-center gap-2.5">

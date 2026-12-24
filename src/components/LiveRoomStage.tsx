@@ -1154,7 +1154,7 @@ export function LiveRoomStage({
 
       {/* Invite Guest Modal */}
       {inviteOpen && (
-        <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <RpgPanel variant="gold" className="w-full max-w-md p-6 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-[#0E241C]">Undang Tamu ke Panggung</h3>
@@ -1201,7 +1201,7 @@ export function LiveRoomStage({
 
       {/* Save Recording Modal after End Broadcast */}
       {saveReplayOpen && (
-        <div className="fixed inset-0 z-[75] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[90] bg-[#0F3D2E]/40 backdrop-blur-sm flex items-center justify-center p-4">
           <RpgPanel variant="gold" className="w-full max-w-md p-6">
             <form onSubmit={handleSaveRecording} className="space-y-4">
               <h3 className="text-lg font-bold text-[#0E241C]">Simpan Rekaman Siaran</h3>
